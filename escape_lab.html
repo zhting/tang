@@ -702,6 +702,9 @@ labSpriteList.forEach(name => {
 // 🔊 WEB AUDIO API 工业级声音合成器
 // ==========================================
 let audioCtx = null;
+let embeddedGameActive = true;
+let frameId = null;
+let resumeAudio = false;
 function getAudioContext() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -713,6 +716,7 @@ function getAudioContext() {
 }
 
 function playSound(type) {
+    if (!embeddedGameActive) return;
     try {
         const ctx = getAudioContext();
         const now = ctx.currentTime;
@@ -2964,8 +2968,24 @@ function gameLoop(now) {
     updateGame(dt);
     renderGame();
 
-    requestAnimationFrame(gameLoop);
+    frameId = requestAnimationFrame(gameLoop);
 }
+
+window.setEmbeddedGameActive = function(active) {
+    if (embeddedGameActive === active) return;
+    embeddedGameActive = active;
+    if (active) {
+        lastTime = performance.now();
+        frameId = requestAnimationFrame(gameLoop);
+        if (resumeAudio) audioCtx.resume().catch(() => {});
+    } else {
+        cancelAnimationFrame(frameId);
+        frameId = null;
+        for (const key of Object.keys(keys)) keys[key] = false;
+        resumeAudio = audioCtx?.state === 'running';
+        if (resumeAudio) audioCtx.suspend().catch(() => {});
+    }
+};
 
 function skipCutscene() {
     clearAllCutsceneTimeouts();
@@ -3000,7 +3020,7 @@ window.restartLevel = restartLevel;
 
 // 启动游戏
 playOpeningCutscene();
-requestAnimationFrame(gameLoop);
+frameId = requestAnimationFrame(gameLoop);
 </script>
 </body>
 </html>

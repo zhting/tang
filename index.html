@@ -10,7 +10,6 @@
     <title>积木小院</title>
     <link rel="icon" href="data:,">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -951,7 +950,7 @@
         /* 1:1 像素图标样式 */
         .mc-icon {
             display: inline-block;
-            background-image: url('./assets/icons.png?v=2');
+            background-image: url('./assets/icons.png?v=3');
             background-size: 200% 200%;
             width: 24px;
             height: 24px;
@@ -2812,7 +2811,7 @@
             <div class="upload-dropzone" id="upload-dropzone">
               <input type="file" id="image-file-input" accept="image/png, image/jpeg, image/jpg, image/webp, image/gif, image/bmp, image/svg+xml, image/*">
               <div class="upload-icon-wrapper">
-                <img id="upload-hopper-img" src="assets/user_hopper.png" class="hopper-icon" alt="Minecraft 原版漏斗 2D 材质">
+                <img id="upload-hopper-img" loading="lazy" src="assets/user_hopper.png" class="hopper-icon" alt="Minecraft 原版漏斗 2D 材质">
               </div>
               <div class="upload-hint">点击或拖拽照片到这里</div>
               <div class="upload-subhint">支持手机照片、游戏截图、JPG、PNG、WebP 等 (支持 Ctrl+V 粘贴)</div>
@@ -3174,7 +3173,7 @@
       </main>
 
       <!-- C418 背景音乐独立硬件播放节点 -->
-      <audio id="c418-bgm-audio-player" loop preload="auto" playsinline style="display:none;"></audio>
+      <audio id="c418-bgm-audio-player" loop preload="none" playsinline style="display:none;"></audio>
 
       <!-- 官方正版暗号盒子游戏宣传与解密弹窗 -->
       <div class="secret-box-modal-overlay" id="secret-box-modal" style="display:none;" onclick="if(event.target===this)closeSecretBoxModal()">
@@ -3249,16 +3248,8 @@
             <div id="devLog" class="dev-console-log"></div>
         </div>
 
-    <!-- 引入 Socket.IO 客户端 -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="assets/mc_textures.js?v=20260924_v107"></script>
-    <!-- 性能与首屏优化：模式六重型资源(C418原声、竹门音效、河流预设约4.8MB)已改为按需动态加载 -->
     <script src="js/gameEconomy.js?v=20260924_v107"></script>
-    <script src="js/mcPaintingStudio.js?v=20261006_v110"></script>
-    <script src="js/mode7.js?v=20260924_v107"></script>
-    <script src="js/mode8.js?v=1.0.0"></script>
-    <script src="js/mach_chapter8.js?v=20261006_v112"></script>
-    <script src="js/mode9.js?v=20261006_v112"></script>
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
@@ -3314,6 +3305,44 @@
         };
         window.gameState = gameState;
 
+        const loadedScripts = new Map();
+        const modeScripts = {
+            6: 'js/mcPaintingStudio.js?v=20261205',
+            7: 'js/mode7.js?v=20260924_v107',
+            8: 'js/mode8.js?v=20261205'
+        };
+        const threeScript = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+        let modeTransition = 0;
+
+        function loadGameScript(src) {
+            if (!loadedScripts.has(src)) {
+                const loading = new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = () => {
+                        script.remove();
+                        loadedScripts.delete(src);
+                        reject(new Error('Failed to load ' + src));
+                    };
+                    document.head.appendChild(script);
+                });
+                loadedScripts.set(src, loading);
+            }
+            return loadedScripts.get(src);
+        }
+
+        async function loadModeScript(mode) {
+            try {
+                await loadGameScript(modeScripts[mode]);
+                return true;
+            } catch (error) {
+                console.error(error);
+                showToast('游戏资源加载失败，请重试。');
+                return false;
+            }
+        }
+
         let width, height;
         let basketPos = { x: 0, y: 0 };
 
@@ -3327,6 +3356,12 @@
 
         function connectSocket() {
             if (socket) return;
+            if (typeof io === 'undefined') {
+                loadGameScript('https://cdn.socket.io/4.7.5/socket.io.min.js')
+                    .then(connectSocket)
+                    .catch(error => console.error('Failed to load Socket.IO:', error));
+                return;
+            }
             try {
                 const socketUrl = window.location.hostname.includes('tangletang.top') ? 'https://games-api.tangletang.top' : window.location.origin;
                 socket = io(socketUrl);
@@ -3342,6 +3377,9 @@
                     }
                     if (savedAvatar) {
                         updatePlayerAvatarDisplay(savedAvatar);
+                    }
+                    if (!document.getElementById('mpLobbyModal').classList.contains('hidden')) {
+                        fetchRoomList();
                     }
                 });
 
@@ -4431,9 +4469,7 @@
                 const lvl = num || 1;
                 gameState.mode = 9;
                 updateHomeTheme();
-                if (typeof window.startMode9Level === 'function') {
-                    window.startMode9Level(lvl);
-                }
+                launchLegacyMachinarium(lvl);
                 devLog(`🤖 已启动机械迷城 第 ${lvl} 关`);
                 return;
             }
@@ -4827,6 +4863,7 @@
                     diff = 'easy';
                 }
             }
+            modeTransition++;
             gameState.mode = modeId;
             if (modeId === 7) {
                 if (diff) {
@@ -4836,9 +4873,6 @@
                     gameState.mode7Difficulty = isMode7NormalUnlocked() ? 'normal' : 'easy';
                     currentMode7Difficulty = gameState.mode7Difficulty;
                 }
-            }
-            if (modeId === 6 && typeof window.loadMode6Assets === 'function') {
-                window.loadMode6Assets();
             }
             updateHomeTheme();
             const modeNames = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -5019,37 +5053,89 @@
         }
         function closeInstructionsModal() { document.getElementById('instructionsModal').classList.add('hidden'); }
 
-        function openMachinariumModal(autoStart = false) {
-            const modal = document.getElementById('machinariumModal');
-            const iframe = document.getElementById('machinariumIframe');
-            const targetSrc = autoStart ? 'machinarium.html?autostart=1' : 'machinarium.html';
-            if (iframe && (iframe.src === 'about:blank' || !iframe.src.includes('machinarium.html') || autoStart)) {
-                iframe.src = targetSrc;
-            }
-            if (modal) modal.classList.remove('hidden');
+        const machinariumModal = document.getElementById('machinariumModal');
+        const escapeLabModal = document.getElementById('escapeLabModal');
+        const machinariumIframe = document.getElementById('machinariumIframe');
+        const escapeLabIframe = document.getElementById('escapeLabIframe');
+        let activeEmbeddedGame = null;
+        let pendingMachinariumLevel = null;
+
+        for (const [modal, iframe] of [[machinariumModal, machinariumIframe], [escapeLabModal, escapeLabIframe]]) {
+            iframe.addEventListener('load', () => {
+                iframe.contentWindow?.setEmbeddedGameActive?.(!modal.classList.contains('hidden'));
+            });
         }
+
+        function showEmbeddedGame(modal, iframe, src, reload) {
+            activeEmbeddedGame = modal;
+            modal.classList.remove('hidden');
+            if (reload || !iframe.getAttribute('src').startsWith(src.split('?')[0])) {
+                iframe.src = src;
+            } else {
+                iframe.contentWindow?.setEmbeddedGameActive?.(true);
+            }
+        }
+
+        function hideEmbeddedGame(modal, iframe) {
+            modal.classList.add('hidden');
+            iframe.contentWindow?.setEmbeddedGameActive?.(false);
+            if (activeEmbeddedGame === modal) {
+                activeEmbeddedGame = null;
+                gameState.lastTime = performance.now();
+                scheduleNextFrame();
+            }
+        }
+
+        function openMachinariumModal(autoStart = false) {
+            const src = autoStart ? 'machinarium.html?autostart=1' : 'machinarium.html';
+            showEmbeddedGame(machinariumModal, machinariumIframe, src, autoStart);
+        }
+
         function closeMachinariumModal() {
-            const modal = document.getElementById('machinariumModal');
-            if (modal) modal.classList.add('hidden');
+            hideEmbeddedGame(machinariumModal, machinariumIframe);
+            if (pendingMachinariumLevel !== null) {
+                const level = pendingMachinariumLevel;
+                pendingMachinariumLevel = null;
+                launchLegacyMachinarium(level);
+            }
         }
         window.openMachinariumModal = openMachinariumModal;
         window.closeMachinariumModal = closeMachinariumModal;
 
         function openEscapeLabModal(autoStart = false) {
-            const modal = document.getElementById('escapeLabModal');
-            const iframe = document.getElementById('escapeLabIframe');
-            const targetSrc = 'escape_lab.html';
-            if (iframe && (iframe.src === 'about:blank' || !iframe.src.includes('escape_lab.html') || autoStart)) {
-                iframe.src = targetSrc;
-            }
-            if (modal) modal.classList.remove('hidden');
+            showEmbeddedGame(escapeLabModal, escapeLabIframe, 'escape_lab.html', autoStart);
         }
+
         function closeEscapeLabModal() {
-            const modal = document.getElementById('escapeLabModal');
-            if (modal) modal.classList.add('hidden');
+            hideEmbeddedGame(escapeLabModal, escapeLabIframe);
         }
         window.openEscapeLabModal = openEscapeLabModal;
         window.closeEscapeLabModal = closeEscapeLabModal;
+
+        async function launchLegacyMachinarium(level) {
+            const transition = ++modeTransition;
+            if (typeof window.startMode9Level !== 'function') {
+                try {
+                    await loadGameScript('js/mach_chapter8.js?v=20261006_v112');
+                    await loadGameScript('js/mode9.js?v=20261006_v112');
+                } catch (error) {
+                    console.error(error);
+                    showToast('机械迷城资源加载失败，请重试。');
+                    return;
+                }
+            }
+            if (modeTransition !== transition) return;
+            document.getElementById('homeScreen').classList.add('hidden');
+            document.getElementById('uiLayer').classList.remove('hidden');
+            canvas.style.pointerEvents = 'auto';
+            gameState.score = 0;
+            gameState.isModified = false;
+            gameState.hidingSpots = [];
+            gameState.lastTime = performance.now();
+            if (isDevMode) document.getElementById('devLog').innerHTML = '';
+            window.startMode9Level(level);
+            scheduleNextFrame();
+        }
 
         // ===== 🧑‍🌾 村民交易商铺控制逻辑 =====
         function openVillagerModal() {
@@ -5620,6 +5706,10 @@
         }
 
         function backToHome() {
+            modeTransition++;
+            pendingMachinariumLevel = null;
+            if (activeEmbeddedGame === machinariumModal) closeMachinariumModal();
+            if (activeEmbeddedGame === escapeLabModal) closeEscapeLabModal();
             canvas.style.pointerEvents = 'auto';
             document.getElementById("uiLayer").classList.add("hidden");
             gameState.isPlaying = false;
@@ -5630,16 +5720,14 @@
             
             // 隐藏我的世界 HUD 与 3D 渲染画布并释放 WebGL 资源
             document.getElementById('mcControls').classList.add('hidden');
-            document.getElementById('mcItemBar').classList.add('hidden');
+            document.getElementById('mcHotbar').classList.add('hidden');
+            document.getElementById('mcMobileConsole').classList.add('hidden');
             const mcContainer = document.getElementById('minecraft3D');
             if (mcContainer) {
                 mcContainer.classList.add('hidden');
                 mcContainer.innerHTML = '';
             }
-            if (mc3D && mc3D.renderer) {
-                try { mc3D.renderer.dispose(); } catch (e) {}
-                mc3D.renderer = null;
-            }
+            disposeMinecraftWorld();
             const crosshair = document.getElementById('mc3DCrosshair');
             if (crosshair) crosshair.classList.add('hidden');
             
@@ -5677,7 +5765,6 @@
             document.getElementById("uiLayer").classList.remove('mode-9-active');
 
             gameState.mcWorld = null;
-            mc3D.scene = null;
 
             // 返回首页时清空画布和状态并重刷首页主题与村民循环
             ctx.clearRect(0, 0, width, height);
@@ -7710,7 +7797,8 @@
             
             // 隐藏其他主题的控件
             document.getElementById('mcControls').classList.add('hidden');
-            document.getElementById('mcItemBar').classList.add('hidden');
+            document.getElementById('mcHotbar').classList.add('hidden');
+            document.getElementById('mcMobileConsole').classList.add('hidden');
             document.getElementById('tetrisControls').classList.add('hidden');
             
             // 动态注入手机玩家左右控制按键
@@ -8008,8 +8096,11 @@
             scene: null,
             camera: null,
             renderer: null,
-            blocks: [], // 3D blocks list: { mesh, x, y, z, type }
-            blockSet: new Set(), // 3D block lookup set for O(1) existence checks
+            blocks: new Set(),
+            fireBlocks: new Set(),
+            voxelBatches: new Map(),
+            dirtyVoxelBatches: new Set(),
+            buildingVoxels: false,
             opponents: {}, // socket.id -> { mesh, nameTag }
             snowballs: [], // { mesh, vx, vy, vz, ownerId, timer }
             player: {
@@ -8031,7 +8122,7 @@
             blockGeometry: null,
             aimRaycaster: null,
             syncTimer: 0,
-            blockMap: {},
+            blockMap: Object.create(null),
             mobs: [],
             droppedItems: [],
             activeSlot: 0,
@@ -8558,49 +8649,215 @@
             }
         }
 
-        // 3D 方块添加与移除操作
-        function addVoxelToScene(x, y, z, type) {
-            // 方块防重合放置检测
-            const key = `${x},${y},${z}`;
-            if (mc3D.blockSet.has(key)) return;
+        const voxelChunkSize = 4;
+        const allVoxelFaces = 63;
+        // The offsets follow BoxGeometry's +X, -X, +Y, -Y, +Z, -Z group order.
+        const voxelNeighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
-            const mat = getBlockMaterial(type);
-            const mesh = new THREE.Mesh(mc3D.blockGeometry, mat);
-            mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-            // 优化阴影计算：地下深层方块与基岩无需投射阴影，大幅减少 WebGL 阴影 Pass 绘制开销
-            mesh.castShadow = (y > 0 && type !== 'BEDROCK');
-            mesh.receiveShadow = true;
-            
-            mc3D.scene.add(mesh);
-            const newBlock = { mesh, x, y, z, type };
-            mc3D.blocks.push(newBlock);
-            mc3D.blockSet.add(key);
-            mc3D.blockMap[key] = newBlock;
+        function setVoxelFaces(block, faces) {
+            if (block.faces === faces) return;
+            block.faces = faces;
+            const visible = faces !== 0;
+            const { x, y, z, type } = block;
+            const castShadow = y > 0 && type !== 'BEDROCK';
+
+            if (!block.opaque) {
+                if (visible) {
+                    const mesh = new THREE.Mesh(mc3D.blockGeometry, getBlockMaterial(type));
+                    mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+                    mesh.castShadow = castShadow;
+                    mesh.receiveShadow = true;
+                    block.mesh = mesh;
+                    mc3D.scene.add(mesh);
+                } else {
+                    mc3D.scene.remove(block.mesh);
+                    block.mesh = null;
+                }
+                block.visible = visible;
+                return;
+            }
+
+            block.visible = visible;
+            if (block.batch) {
+                const batch = block.batch;
+                const last = batch.blocks.pop();
+                if (last !== block) {
+                    batch.blocks[block.batchIndex] = last;
+                    last.batchIndex = block.batchIndex;
+                }
+                block.batch = null;
+                mc3D.dirtyVoxelBatches.add(batch);
+            }
+            if (!visible) return;
+
+            const chunkX = Math.floor(x / voxelChunkSize);
+            const chunkY = Math.floor(y / voxelChunkSize);
+            const chunkZ = Math.floor(z / voxelChunkSize);
+            const key = `${chunkX},${chunkY},${chunkZ},${type},${castShadow},${faces}`;
+            let batch = mc3D.voxelBatches.get(key);
+            if (!batch) {
+                const center = new THREE.Vector3(chunkX + 0.5, chunkY + 0.5, chunkZ + 0.5);
+                center.multiplyScalar(voxelChunkSize);
+                batch = { key, center, material: getBlockMaterial(type), castShadow, faces, blocks: [], mesh: null };
+                mc3D.voxelBatches.set(key, batch);
+            }
+            block.batch = batch;
+            block.batchIndex = batch.blocks.length;
+            batch.blocks.push(block);
+            mc3D.dirtyVoxelBatches.add(batch);
+        }
+
+        function getVoxelBatchGeometry(faces) {
+            let geometry = mc3D.voxelBatchGeometries.get(faces);
+            if (geometry) return geometry;
+
+            const source = mc3D.blockGeometry;
+            geometry = source.clone();
+            geometry.clearGroups();
+            const indices = [];
+            source.groups.forEach(({ start, count, materialIndex }, face) => {
+                if (!(faces & (1 << face))) return;
+                geometry.addGroup(indices.length, count, materialIndex);
+                for (let i = start; i < start + count; i++) indices.push(source.index.getX(i));
+            });
+            geometry.setIndex(indices);
+            // Three.js r128 uses the geometry's sphere to cull a whole batch.
+            geometry.boundingSphere = new THREE.Sphere(
+                new THREE.Vector3(), Math.sqrt(3) * voxelChunkSize / 2
+            );
+            mc3D.voxelBatchGeometries.set(faces, geometry);
+            return geometry;
+        }
+
+        function flushVoxelBatches() {
+            const matrix = mc3D.voxelMatrix;
+            for (const batch of mc3D.dirtyVoxelBatches) {
+                const count = batch.blocks.length;
+                if (!count || !batch.mesh || count > batch.mesh.instanceMatrix.count) {
+                    if (batch.mesh) {
+                        mc3D.scene.remove(batch.mesh);
+                        batch.mesh.dispose();
+                    }
+                    if (!count) {
+                        mc3D.voxelBatches.delete(batch.key);
+                        continue;
+                    }
+                    const capacity = 2 ** Math.ceil(Math.log2(count));
+                    batch.mesh = new THREE.InstancedMesh(getVoxelBatchGeometry(batch.faces), batch.material, capacity);
+                    batch.mesh.position.copy(batch.center);
+                    batch.mesh.frustumCulled = true;
+                    batch.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+                    batch.mesh.castShadow = batch.castShadow;
+                    batch.mesh.receiveShadow = true;
+                    mc3D.scene.add(batch.mesh);
+                }
+                batch.mesh.count = count;
+                const { x, y, z } = batch.center;
+                batch.blocks.forEach((block, index) => {
+                    matrix.makeTranslation(block.x + 0.5 - x, block.y + 0.5 - y, block.z + 0.5 - z);
+                    batch.mesh.setMatrixAt(index, matrix);
+                });
+                batch.mesh.instanceMatrix.needsUpdate = true;
+            }
+            mc3D.dirtyVoxelBatches.clear();
+        }
+
+        function updateVoxelVisibility(block) {
+            if (!block) return;
+            const { x, y, z } = block;
+            let faces = 0;
+            voxelNeighbors.forEach(([dx, dy, dz], face) => {
+                if (!mc3D.blockMap[`${x + dx},${y + dy},${z + dz}`]?.opaque) faces |= 1 << face;
+            });
+            setVoxelFaces(block, block.opaque || faces === 0 ? faces : allVoxelFaces);
+        }
+
+        function updateNeighborVoxelVisibility(x, y, z) {
+            for (const [dx, dy, dz] of voxelNeighbors) {
+                updateVoxelVisibility(mc3D.blockMap[`${x + dx},${y + dy},${z + dz}`]);
+            }
+        }
+
+        function rebuildVoxelMeshes() {
+            mc3D.buildingVoxels = false;
+            for (const block of mc3D.blocks) updateVoxelVisibility(block);
+            flushVoxelBatches();
+        }
+
+        function clearWorldVoxels() {
+            for (const batch of mc3D.voxelBatches.values()) {
+                if (!batch.mesh) continue;
+                mc3D.scene.remove(batch.mesh);
+                batch.mesh.dispose();
+            }
+            for (const block of mc3D.blocks) {
+                if (block.mesh) mc3D.scene.remove(block.mesh);
+            }
+            mc3D.voxelBatches.clear();
+            mc3D.dirtyVoxelBatches.clear();
+            mc3D.blocks.clear();
+            mc3D.fireBlocks.clear();
+            mc3D.blockMap = Object.create(null);
+        }
+
+        function addVoxelToScene(x, y, z, type) {
+            const key = `${x},${y},${z}`;
+            if (mc3D.blockMap[key]) return;
+
+            const material = getBlockMaterial(type);
+            if (!material) return;
+            const opaque = Array.isArray(material)
+                ? material.every(face => !face.transparent)
+                : !material.transparent;
+            const block = { mesh: null, batch: null, x, y, z, type, opaque, faces: 0, visible: false };
+            mc3D.blocks.add(block);
+            mc3D.blockMap[key] = block;
+            if (type === 'FIRE') mc3D.fireBlocks.add(block);
+            if (!mc3D.buildingVoxels) {
+                updateVoxelVisibility(block);
+                updateNeighborVoxelVisibility(x, y, z);
+            }
         }
 
         function removeVoxelFromScene(x, y, z) {
-            const key = `${x},${y},${z}`;
-            mc3D.blockSet.delete(key);
-            delete mc3D.blockMap[key];
-            const index = mc3D.blocks.findIndex(b => b.x === x && b.y === y && b.z === z);
-            if (index !== -1) {
-                const b = mc3D.blocks[index];
-                mc3D.scene.remove(b.mesh);
-                if (b.mesh.geometry && b.mesh.geometry !== mc3D.blockGeometry) b.mesh.geometry.dispose();
-                mc3D.blocks.splice(index, 1);
-            }
+            const block = mc3D.blockMap[`${x},${y},${z}`];
+            if (block) removeVoxelByRef(block);
         }
 
-        function removeVoxelByRef(b) {
-            const key = `${b.x},${b.y},${b.z}`;
-            mc3D.blockSet.delete(key);
-            delete mc3D.blockMap[key];
-            const index = mc3D.blocks.indexOf(b);
-            if (index !== -1) {
-                mc3D.scene.remove(b.mesh);
-                if (b.mesh.geometry && b.mesh.geometry !== mc3D.blockGeometry) b.mesh.geometry.dispose();
-                mc3D.blocks.splice(index, 1);
+        function removeVoxelByRef(block) {
+            if (!mc3D.blocks.delete(block)) return;
+            const { x, y, z } = block;
+            delete mc3D.blockMap[`${x},${y},${z}`];
+            mc3D.fireBlocks.delete(block);
+            setVoxelFaces(block, 0);
+            if (!mc3D.buildingVoxels) updateNeighborVoxelVisibility(x, y, z);
+        }
+
+        function intersectReachableVoxels(raycaster, reach) {
+            const { origin, direction } = raycaster.ray;
+            const endX = origin.x + direction.x * reach;
+            const endY = origin.y + direction.y * reach;
+            const endZ = origin.z + direction.z * reach;
+            const proxy = mc3D.voxelRayMesh;
+            let nearestHit;
+            let closest = reach;
+            // Include both cubes when the ray lies on a voxel boundary.
+            for (let x = Math.ceil(Math.min(origin.x, endX)) - 1; x <= Math.floor(Math.max(origin.x, endX)); x++) {
+                for (let y = Math.ceil(Math.min(origin.y, endY)) - 1; y <= Math.floor(Math.max(origin.y, endY)); y++) {
+                    for (let z = Math.ceil(Math.min(origin.z, endZ)) - 1; z <= Math.floor(Math.max(origin.z, endZ)); z++) {
+                        const block = mc3D.blockMap[`${x},${y},${z}`];
+                        if (!block?.visible) continue;
+                        proxy.position.set(x + 0.5, y + 0.5, z + 0.5);
+                        proxy.updateMatrixWorld(true);
+                        const hit = raycaster.intersectObject(proxy, false)[0];
+                        if (hit && hit.distance < closest) {
+                            closest = hit.distance;
+                            nearestHit = { face: hit.face, block };
+                        }
+                    }
+                }
             }
+            return nearestHit;
         }
 
         function disintegrateSandBlock(b) {
@@ -9829,10 +10086,6 @@
                     }
                 }
                 
-                // 2. 检测是否击中方块
-                const meshObjects = mc3D.blocks.map(b => b.mesh);
-                const intersects = mc3D.aimRaycaster.intersectObjects(meshObjects);
-                
                 const activeItem = gameState.mcInventory[27 + mc3D.activeSlot];
                 const itemType = activeItem ? activeItem.type : null;
                 
@@ -9879,10 +10132,9 @@
                     return;
                 }
                 
-                if (intersects.length > 0 && intersects[0].distance < 6) {
-                    const hit = intersects[0];
-                    const hitBlock = mc3D.blocks.find(b => b.mesh === hit.object);
-                    if (!hitBlock) return;
+                const hit = intersectReachableVoxels(mc3D.aimRaycaster, 6);
+                if (hit) {
+                    const hitBlock = hit.block;
                     
                     mc3D.swingTimer = 10;
                     
@@ -10067,6 +10319,7 @@
             document.getElementById('mcSetupModal').classList.add('hidden');
             const startLevel = gameState.sessionLevels[3] || 1;
             startMode3Level(startLevel);
+            scheduleNextFrame();
         }
 
         function setControlMode(mode) {
@@ -10314,13 +10567,17 @@
             if (el) el.textContent = `第 ${mode7SelectedLevel} 关`;
         }
 
-        function launchMode7Level(diff = null, lvl = null) {
+        async function launchMode7Level(diff = null, lvl = null) {
+            const transition = ++modeTransition;
             let targetDiff = diff || currentMode7Difficulty;
             if (targetDiff === 'normal' && !isMode7NormalUnlocked()) {
                 shakeMode7NormalCard();
                 showMessage("🔒 普通模式尚未解锁！需通关简单模式全部 25 关，或在首页连点五下“第一小院”开启创造者模式。", window.innerWidth / 2, window.innerHeight / 2);
                 selectMode7Difficulty('easy');
                 return;
+            }
+            if (typeof window.startMode7Level !== 'function') {
+                if (!await loadModeScript(7) || transition !== modeTransition) return;
             }
             currentMode7Difficulty = targetDiff;
             gameState.mode7Difficulty = targetDiff;
@@ -10341,13 +10598,44 @@
         }
         window.launchMode7Level = launchMode7Level;
 
+        function disposeMinecraftWorld() {
+            if (mc3D.scene) clearWorldVoxels();
+            mc3D.blockGeometry?.dispose();
+            if (mc3D.voxelBatchGeometries) {
+                for (const geometry of mc3D.voxelBatchGeometries.values()) geometry.dispose();
+                mc3D.voxelBatchGeometries.clear();
+            }
+            mc3D.voxelRayMesh?.material.dispose();
+            if (mc3D.renderer) {
+                mc3D.renderer.dispose();
+                mc3D.renderer.forceContextLoss();
+            }
+            mc3D.renderer = mc3D.scene = mc3D.camera = mc3D.handGroup = null;
+            mc3D.ambientLight = mc3D.sunLight = null;
+            mc3D.blockGeometry = mc3D.voxelBatchGeometries = mc3D.voxelRayMesh = null;
+            mc3D.mobs = [];
+            mc3D.droppedItems = [];
+            mc3D.particles = [];
+            mc3D.snowballs = [];
+            mc3D.fireballs = [];
+            mc3D.opponents = {};
+        }
+
         function startMode3Level(n) {
             if (typeof THREE === 'undefined') {
-                console.error('Three.js is not loaded; mode 3 cannot start.');
-                showToast('3D 引擎加载失败，请检查网络后刷新重试。');
-                backToHome();
+                const transition = modeTransition;
+                loadGameScript(threeScript).then(() => {
+                    if (transition === modeTransition && gameState.isPlaying) startMode3Level(n);
+                }).catch(error => {
+                    console.error(error);
+                    if (transition !== modeTransition) return;
+                    showToast('3D 引擎加载失败，请检查网络后重试。');
+                    backToHome();
+                });
                 return;
             }
+
+            disposeMinecraftWorld();
             gameState.level = n;
             gameState.levelId++;
             gameState.currentLevelCollected = 0;
@@ -10392,9 +10680,6 @@
             document.getElementById('mcHotbar').classList.remove('hidden');
             document.getElementById('mcBagBtn').classList.remove('hidden');
             document.getElementById('mcInventoryModal').classList.add('hidden');
-            if (document.getElementById('mcItemBar')) {
-                document.getElementById('mcItemBar').classList.add('hidden');
-            }
             
             // 让鼠标点击穿透 2D 画布传递到 3D 渲染视图中
             canvas.style.pointerEvents = 'none';
@@ -10448,6 +10733,9 @@
             }
 
             mc3D.blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+            mc3D.voxelBatchGeometries = new Map();
+            mc3D.voxelMatrix = new THREE.Matrix4();
+            mc3D.voxelRayMesh = new THREE.Mesh(mc3D.blockGeometry, new THREE.MeshBasicMaterial());
             mc3D.aimRaycaster = new THREE.Raycaster();
 
             // 2. 灯光设置 (阳光与阴影)
@@ -10464,9 +10752,7 @@
             mc3D.sunLight = sunLight;
 
             // 3. 构建 3D 世界初始网格
-            mc3D.blocks = [];
-            mc3D.blockSet = new Set();
-            mc3D.blockMap = {}; // Reset hashmap
+            mc3D.buildingVoxels = true;
             mc3D.mobs = []; // Reset entities
             mc3D.droppedItems = []; // Reset items
             mc3D.particles = []; // Reset particles
@@ -10655,6 +10941,7 @@
             mc3D.player.vx = 0;
             mc3D.player.vy = 0;
             mc3D.player.vz = 0;
+            rebuildVoxelMeshes();
             mc3D.player.rotX = 0;
             mc3D.player.rotY = 0;
             mc3D.opponents = {};
@@ -10777,13 +11064,8 @@
             if (!mc3D.scene) return;
             
             // 1. 清理当前世界的所有方块和实体
-            mc3D.blocks.forEach(b => {
-                mc3D.scene.remove(b.mesh);
-                if (b.mesh.geometry) b.mesh.geometry.dispose();
-            });
-            mc3D.blocks = [];
-            mc3D.blockSet.clear();
-            mc3D.blockMap = {};
+            clearWorldVoxels();
+            mc3D.buildingVoxels = true;
             
             mc3D.mobs.forEach(m => {
                 mc3D.scene.remove(m.mesh);
@@ -10879,6 +11161,8 @@
                 spawnMob(rx, 3, rz, 'pigman');
             }
             
+            rebuildVoxelMeshes();
+
             // 6. 重置玩家姿态
             mc3D.player.x = 0.5;
             mc3D.player.y = 3.5;
@@ -10891,13 +11175,8 @@
         function loadOverworldDimension() {
             if (!mc3D.scene) return;
             
-            mc3D.blocks.forEach(b => {
-                mc3D.scene.remove(b.mesh);
-                if (b.mesh.geometry && b.mesh.geometry !== mc3D.blockGeometry) b.mesh.geometry.dispose();
-            });
-            mc3D.blocks = [];
-            mc3D.blockSet.clear();
-            mc3D.blockMap = {};
+            clearWorldVoxels();
+            mc3D.buildingVoxels = true;
             
             mc3D.mobs.forEach(m => {
                 mc3D.scene.remove(m.mesh);
@@ -11059,6 +11338,7 @@
             mc3D.player.x = 0.5;
             mc3D.player.y = spawnH + 1.5;
             mc3D.player.z = 3.5;
+            rebuildVoxelMeshes();
             mc3D.player.vx = mc3D.player.vy = mc3D.player.vz = 0;
             
             showToast("🌲 已安全返回主世界！");
@@ -11724,7 +12004,7 @@
             if (timeNow - lastFireSpreadTime > 2000) {
                 lastFireSpreadTime = timeNow;
                 
-                const fires = mc3D.blocks.filter(b => b.type === 'FIRE');
+                const fires = Array.from(mc3D.fireBlocks);
                 fires.forEach(f => {
                     const dirs = [
                         {x: 1, y: 0, z: 0}, {x: -1, y: 0, z: 0},
@@ -11908,6 +12188,7 @@
             }
 
             // 8. 驱动 WebGL 重绘
+            if (mc3D.dirtyVoxelBatches.size) flushVoxelBatches();
             mc3D.renderer.render(mc3D.scene, mc3D.camera);
         }
 
@@ -11951,9 +12232,14 @@
             if (homeVillager) {
                 if (mode === 3 || mode === 7) {
                     homeVillager.style.display = 'flex';
-                    if (typeof initHomeVillager3D === 'function') {
+                    if (typeof THREE !== 'undefined') {
                         initHomeVillager3D();
+                    } else {
+                        loadGameScript(threeScript).then(() => {
+                            if (gameState.mode === 3 || gameState.mode === 7) initHomeVillager3D();
+                        }).catch(console.error);
                     }
+                    if (typeof window.resumeVillagerLoop === 'function') window.resumeVillagerLoop();
                 } else {
                     homeVillager.style.display = 'none';
                 }
@@ -12064,18 +12350,35 @@
             if (m10Btn) {
                 m10Btn.style.display = (mode === 10) ? 'block' : 'none';
             }
+            scheduleNextFrame();
         }
 
         // ===== 通用核心控制 =====
-        function startGame(mode) {
-            canvas.style.pointerEvents = 'auto';
-            document.getElementById("uiLayer").classList.remove("hidden");
+        async function startGame(mode) {
+            const transition = ++modeTransition;
             // 最终安全检查：防止直接通过函数调用启动未解锁模式
             const unlocked = getUnlockedMode();
             if (unlocked < mode) {
                 mode = 1;
             }
-            
+
+            if (mode === 9 || mode === 10) {
+                if (mode === 9) {
+                    pendingMachinariumLevel = gameState.sessionLevels[9] || 1;
+                    openMachinariumModal(true);
+                } else {
+                    openEscapeLabModal(true);
+                }
+                return;
+            }
+
+            const needsModeScript = (mode === 6 && !window.startMinecraftPaintingStudio)
+                || (mode === 7 && !window.startMode7Level)
+                || (mode === 8 && !window.startMode8Level);
+            if (needsModeScript && (!await loadModeScript(mode) || transition !== modeTransition)) return;
+
+            canvas.style.pointerEvents = 'auto';
+            document.getElementById('uiLayer').classList.remove('hidden');
             document.getElementById('homeScreen').classList.add('hidden');
             document.getElementById('gameOverModal').classList.add('hidden');
             gameState.mode = mode; updateHomeTheme();
@@ -12120,23 +12423,11 @@
                 }
                 const diff = (gameState.mode7Difficulty === 'normal' && isMode7NormalUnlocked()) ? 'normal' : 'easy';
                 const p = (gameState.mode7Progress && gameState.mode7Progress[diff]) || (gameState.sessionLevels[7] || 1);
-                if (typeof launchMode7Level === 'function') {
-                    launchMode7Level(diff, p);
-                } else if (typeof window.startMode7Level === 'function') {
-                    window.startMode7Level(p, diff);
-                }
-                return;
+                return launchMode7Level(diff, p);
             } else if (mode === 8) {
                 if (typeof window.startMode8Level === 'function') {
                     startMode8Level(startLevel);
                 }
-            } else if (mode === 9) {
-                openMachinariumModal(true);
-                if (typeof window.startMode9Level === 'function') {
-                    startMode9Level(startLevel);
-                }
-            } else if (mode === 10) {
-                openEscapeLabModal(true);
             }
 
             scheduleNextFrame();
@@ -12506,9 +12797,19 @@
             ctx.restore();
         }
 
+        const homeScreen = document.getElementById('homeScreen');
         let mainLoopRafId = null;
+        function needsMainFrame() {
+            if (activeEmbeddedGame) return false;
+            if (gameState.isPlaying) {
+                if (gameState.mode === 3) return gameState.mcWorld;
+                return gameState.mode !== 6;
+            }
+            return gameState.mode === 3 && !homeScreen.classList.contains('hidden');
+        }
+
         function scheduleNextFrame() {
-            if (mainLoopRafId === null) {
+            if (mainLoopRafId === null && needsMainFrame()) {
                 mainLoopRafId = requestAnimationFrame(loop);
             }
         }
@@ -12516,6 +12817,7 @@
 
         function loop(t) {
             mainLoopRafId = null;
+            if (!needsMainFrame()) return;
             const dt = t - gameState.lastTime; gameState.lastTime = t;
             if (dt > 1000) { scheduleNextFrame(); return; }
 
@@ -12526,7 +12828,7 @@
             }
 
             if (gameState.mode !== 'mp_pvp') {
-                if (gameState.mode !== 4 && gameState.mode !== 7 && gameState.mode !== 8) {
+                if (gameState.mode !== 4 && gameState.mode !== 7 && gameState.mode !== 8 && gameState.mode !== 9) {
                     gameState.timeLeft -= dt / 1000;
                     if (gameState.timeLeft <= 0) { 
                         gameOver(); 
@@ -12694,41 +12996,6 @@
         gameState.sessionLevels[8] = 1;
         gameState.sessionLevels[9] = 1;
 
-        function makeIconsTransparent() {
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.src = './assets/icons.png?v=2';
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0);
-                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const data = imgData.data;
-                
-                const threshold = 180;
-                for (let i = 0; i < data.length; i += 4) {
-                    const r = data[i];
-                    const g = data[i+1];
-                    const b = data[i+2];
-                    
-                    // If pixel is very bright neutral (R, G, B > 180 and close to each other)
-                    if (r > threshold && g > threshold && b > threshold && 
-                        Math.abs(r - g) < 10 && Math.abs(g - b) < 10 && Math.abs(r - b) < 10) {
-                        data[i+3] = 0; // Set transparent
-                    }
-                }
-                ctx.putImageData(imgData, 0, 0);
-                const dataURL = canvas.toDataURL();
-                
-                const style = document.createElement('style');
-                style.textContent = `.mc-icon { background-image: url('${dataURL}') !important; }`;
-                document.head.appendChild(style);
-            };
-        }
-
-        makeIconsTransparent();
         resize(); 
         renderLeaderboard();
         updateUI();
@@ -12758,14 +13025,12 @@
 
         if (isPath001) {
             gameState.mode = 6;
-            if (typeof window.loadMode6Assets === 'function') {
-                window.loadMode6Assets();
-            }
             updateHomeTheme();
             document.getElementById('usernameModal').classList.add('hidden');
-            if (typeof window.startMinecraftPaintingStudio === 'function') {
-                window.startMinecraftPaintingStudio();
-            }
+            const transition = ++modeTransition;
+            loadModeScript(6).then(loaded => {
+                if (loaded && transition === modeTransition) window.startMinecraftPaintingStudio();
+            });
         }
 
         // 🟢 模式九与机械迷城 1:1 独立版快捷访问入口：支持 #m9、#machinarium、?mode=9、?m9=1

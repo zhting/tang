@@ -612,6 +612,11 @@ let audioCtx = null;
 let windNode = null;
 let buzzNode = null;
 let melodyInterval = null;
+let melodyStep = 0;
+let embeddedGameActive = true;
+let frameId = null;
+let resumeAudio = false;
+let resumeMelody = false;
 
 function initAudioContext() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -634,7 +639,7 @@ function initAudioContext() {
 }
 
 function playProceduralSound(type, vol=1.0, pitch=1.0) {
-    if (!audioCtx) return;
+    if (!embeddedGameActive || !audioCtx) return;
     try {
         let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
         if (type === 'thud') {
@@ -698,15 +703,15 @@ function updateBuzzLoop(enable) {
 }
 
 function startSignatureMelody() {
-    if(melodyInterval) return;
-    const riff = [523.25, 587.33, 659.25, 523.25, 659.25, 587.33, 392.00, 440.00]; let step = 0;
+    if (!embeddedGameActive || melodyInterval !== null) return;
+    const riff = [523.25, 587.33, 659.25, 523.25, 659.25, 587.33, 392.00, 440.00];
     melodyInterval = setInterval(() => {
         if(state.mode === 'menu') return;
-        let note = riff[step % riff.length];
-        if (step % 4 === 0) playProceduralSound('sax', 1.4, note);
-        else if (step % 4 === 1 || step % 4 === 2) playProceduralSound('sax', 0.8, note * 1.2);
+        const note = riff[melodyStep % riff.length];
+        if (melodyStep % 4 === 0) playProceduralSound('sax', 1.4, note);
+        else if (melodyStep % 4 === 1 || melodyStep % 4 === 2) playProceduralSound('sax', 0.8, note * 1.2);
         else playProceduralSound('guitar', 0.1, 100);
-        step++;
+        melodyStep++;
     }, 380);
 }
 
@@ -1166,7 +1171,29 @@ function mainRenderLoop() {
     ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,15); ctx.lineTo(5,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
-function globalLoop() { updateEngine(); mainRenderLoop(); requestAnimationFrame(globalLoop); }
+function globalLoop() {
+    updateEngine();
+    mainRenderLoop();
+    frameId = requestAnimationFrame(globalLoop);
+}
+
+window.setEmbeddedGameActive = function(active) {
+    if (embeddedGameActive === active) return;
+    embeddedGameActive = active;
+    if (active) {
+        frameId = requestAnimationFrame(globalLoop);
+        if (resumeAudio) audioCtx.resume().catch(() => {});
+        if (resumeMelody) startSignatureMelody();
+    } else {
+        cancelAnimationFrame(frameId);
+        frameId = null;
+        resumeAudio = audioCtx?.state === 'running';
+        if (resumeAudio) audioCtx.suspend().catch(() => {});
+        resumeMelody = melodyInterval !== null;
+        clearInterval(melodyInterval);
+        melodyInterval = null;
+    }
+};
 
 // ==========================================
 // 🖱️ 点击动作事件拦截器

@@ -326,52 +326,11 @@
         zombie_conehead: null
     };
 
-    function loadAndFilterTexture(key, url) {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.src = url;
-        img.onload = () => {
-            try {
-                const off = document.createElement('canvas');
-                off.width = img.width;
-                off.height = img.height;
-                const octx = off.getContext('2d');
-                octx.drawImage(img, 0, 0);
-                const idata = octx.getImageData(0, 0, off.width, off.height);
-                const data = idata.data;
-
-                const r0 = data[0], g0 = data[1], b0 = data[2];
-                const isGreenish = (g0 > 100 && g0 > r0 * 1.15 && g0 > b0 * 1.15);
-                const isDarkGreen = (g0 > 40 && g0 > r0 && g0 > b0 && r0 < 100 && b0 < 100);
-                const isWhite = (r0 > 235 && g0 > 235 && b0 > 235);
-
-                if (isGreenish || isDarkGreen || isWhite) {
-                    for (let i = 0; i < data.length; i += 4) {
-                        const r = data[i], g = data[i+1], b = data[i+2];
-                        if (isGreenish || isDarkGreen) {
-                            if (g > 70 && g > r * 1.08 && g > b * 1.08 && (g - r > 15 || g - b > 15)) {
-                                data[i+3] = 0;
-                            }
-                        } else if (isWhite) {
-                            if (r > 230 && g > 230 && b > 230) {
-                                data[i+3] = 0;
-                            }
-                        }
-                    }
-                    octx.putImageData(idata, 0, 0);
-                }
-                textures[key] = off;
-            } catch (err) {
-                textures[key] = img;
-            }
-        };
+    for (const key of Object.keys(textures)) {
+        const image = new Image();
+        image.onload = () => { textures[key] = image; };
+        image.src = 'assets/mode8/' + key + '.png?v=3';
     }
-
-    loadAndFilterTexture('chomper_nut', 'assets/mode8/chomper_nut.png?v=2');
-    loadAndFilterTexture('hypno_nut', 'assets/mode8/hypno_nut.png?v=2');
-    loadAndFilterTexture('wallnut', 'assets/mode8/wallnut.png?v=2');
-    loadAndFilterTexture('zombie_normal', 'assets/mode8/zombie_normal.png?v=2');
-    loadAndFilterTexture('zombie_conehead', 'assets/mode8/zombie_conehead.png?v=2');
 
     // ==========================================
     // 模式八全局状态与实体仓库

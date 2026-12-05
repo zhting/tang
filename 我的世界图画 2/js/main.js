@@ -19,7 +19,6 @@
       this.bgmMuted = false;
       this.bgmVolume = 0.65; // 舒适清晰且温暖的原声音量
       this.bgmAudio = null;
-      this.blobUrl = null;
 
       this.initBgmAudio();
 
@@ -48,24 +47,6 @@
       }
     }
 
-    base64ToBlobUrl(base64Str) {
-      try {
-        const parts = base64Str.split(',');
-        const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'audio/wav';
-        const raw = window.atob(parts[1] || parts[0]);
-        const rawLength = raw.length;
-        const uInt8Array = new Uint8Array(rawLength);
-        for (let i = 0; i < rawLength; ++i) {
-          uInt8Array[i] = raw.charCodeAt(i);
-        }
-        const blob = new Blob([uInt8Array], { type: mime });
-        return URL.createObjectURL(blob);
-      } catch (err) {
-        console.warn('Base64 转换 Blob 失败，使用原始 URI:', err);
-        return base64Str;
-      }
-    }
-
     initBgmAudio() {
       if (this.bgmAudio) return;
       
@@ -74,7 +55,7 @@
         domAudio = document.createElement('audio');
         domAudio.id = 'c418-bgm-audio-player';
         domAudio.loop = true;
-        domAudio.preload = 'auto';
+        domAudio.preload = 'none';
         domAudio.setAttribute('playsinline', '');
         domAudio.style.display = 'none';
         document.body.appendChild(domAudio);
@@ -82,11 +63,7 @@
       this.bgmAudio = domAudio;
 
       // 加载 C418 传世钢琴原声《Wet Hands》
-      const srcUrl = window.C418_BGM_SOUND_BASE64 
-        ? this.base64ToBlobUrl(window.C418_BGM_SOUND_BASE64)
-        : 'assets/c418_wet_hands_piano.wav';
-
-      this.bgmAudio.src = srcUrl;
+      this.bgmAudio.src = 'assets/c418_wet_hands_piano.wav';
       this.bgmAudio.volume = this.bgmVolume;
 
       this.bgmAudio.addEventListener('play', () => this.syncUi(true));
@@ -745,7 +722,7 @@
       {
         id: 'minecraft_river',
         name: '原版河流与山谷',
-        dataUrl: window.RIVER_SAMPLE_BASE64 || ''
+        dataUrl: 'assets/sample_minecraft_river_clean.png'
       }
     ];
   }
@@ -802,7 +779,6 @@
       this.fileInput = document.getElementById('image-file-input');
       this.presetList = document.getElementById('preset-samples-list');
 
-      this.sizeButtons = document.querySelectorAll('.size-btn');
       this.modeSelect = document.getElementById('mode-select');
       this.ditherSelect = document.getElementById('dither-select');
       this.showFrameToggle = document.getElementById('show-frame-toggle');
@@ -889,19 +865,6 @@
               break;
             }
           }
-        }
-      });
-
-      // 4. 切换画框尺寸 (白桦木告示牌 ➔ 橡木告示牌选中)
-      document.addEventListener('click', (e) => {
-        const btn = e.target.closest('.size-btn');
-        if (btn) {
-          sound.playBambooDoorOpen();
-          document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          this.params.targetWidth = parseInt(btn.dataset.w);
-          this.params.targetHeight = parseInt(btn.dataset.h);
-          this.updateArt();
         }
       });
 

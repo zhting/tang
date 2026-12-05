@@ -6,7 +6,7 @@
 (function() {
   'use strict';
 
-  // 动态懒加载模式六重型资源 (C418录音BGM、竹门音效、高清画作预设)，首屏无需加载，节省约 4.8MB
+  // 进入模式六后再加载竹门音效和画作预设。
   let _mode6AssetsPromise = null;
   function loadMode6Assets() {
     if (_mode6AssetsPromise) return _mode6AssetsPromise;
@@ -25,18 +25,12 @@
 
     _mode6AssetsPromise = Promise.all([
       loadScript('assets/bamboo_door_open.js?v=1.0.1'),
-      loadScript('js/presetSamples_river.js?v=1.0.1'),
-      loadScript('assets/c418_bgm.js?v=1.0.1')
+      loadScript('js/presetSamples_river.js?v=20261205')
     ]).then(() => {
-      if (window.sound && typeof window.sound.initBgmAudio === 'function') {
-        window.sound.initBgmAudio();
-      }
       if (window.sound && typeof window.sound.loadBambooSound === 'function') {
         window.sound.loadBambooSound();
       }
-      if (window.mcPaintingApp && typeof window.mcPaintingApp.renderPresetGrid === 'function') {
-        window.mcPaintingApp.renderPresetGrid();
-      }
+      window.mcPaintingApp?.renderPresets();
     });
     return _mode6AssetsPromise;
   }
@@ -55,24 +49,6 @@
       this.bgmMuted = false;
       this.bgmVolume = 0.65; // 舒适清晰且温暖的原声音量
       this.bgmAudio = null;
-      this.blobUrl = null;
-
-      if (window.C418_BGM_SOUND_BASE64) {
-        this.initBgmAudio();
-      }
-
-      const userGestureHandler = () => {
-        this.ensureContext();
-        if (window.BAMBOO_DOOR_SOUND_BASE64) {
-          this.loadBambooSound();
-        }
-      };
-
-      // 绑定手势监听
-      window.addEventListener('click', userGestureHandler, { passive: true });
-      window.addEventListener('keydown', userGestureHandler, { passive: true });
-      window.addEventListener('touchstart', userGestureHandler, { passive: true });
-      window.addEventListener('mousedown', userGestureHandler, { passive: true });
     }
 
     ensureContext() {
@@ -85,34 +61,15 @@
       }
     }
 
-    base64ToBlobUrl(base64Str) {
-      try {
-        const parts = base64Str.split(',');
-        const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'audio/wav';
-        const raw = window.atob(parts[1] || parts[0]);
-        const rawLength = raw.length;
-        const uInt8Array = new Uint8Array(rawLength);
-        for (let i = 0; i < rawLength; ++i) {
-          uInt8Array[i] = raw.charCodeAt(i);
-        }
-        const blob = new Blob([uInt8Array], { type: mime });
-        return URL.createObjectURL(blob);
-      } catch (err) {
-        console.warn('Base64 转换 Blob 失败，使用原始 URI:', err);
-        return base64Str;
-      }
-    }
-
     initBgmAudio() {
-      if (this.bgmAudio && this.bgmAudio.src && !this.bgmAudio.src.endsWith('/')) return;
-      if (!window.C418_BGM_SOUND_BASE64) return;
+      if (this.bgmAudio) return;
       
       let domAudio = document.getElementById('c418-bgm-audio-player');
       if (!domAudio) {
         domAudio = document.createElement('audio');
         domAudio.id = 'c418-bgm-audio-player';
         domAudio.loop = true;
-        domAudio.preload = 'auto';
+        domAudio.preload = 'none';
         domAudio.setAttribute('playsinline', '');
         domAudio.style.display = 'none';
         document.body.appendChild(domAudio);
@@ -120,9 +77,9 @@
       this.bgmAudio = domAudio;
 
       // 加载 C418 传世钢琴原声《Wet Hands》
-      const srcUrl = this.base64ToBlobUrl(window.C418_BGM_SOUND_BASE64);
-
-      this.bgmAudio.src = srcUrl;
+      this.bgmAudio.src = domAudio.canPlayType('audio/flac')
+        ? 'assets/c418_wet_hands_piano.flac'
+        : './我的世界图画 2/assets/c418_wet_hands_piano.wav';
       this.bgmAudio.volume = this.bgmVolume;
 
       this.bgmAudio.addEventListener('play', () => this.syncUi(true));
@@ -132,13 +89,8 @@
       });
     }
 
-    async playBgm() {
-      this.ensureContext();
+    playBgm() {
       this.bgmMuted = false;
-
-      if (!window.C418_BGM_SOUND_BASE64) {
-        await loadMode6Assets();
-      }
 
       if (!this.bgmAudio) {
         this.initBgmAudio();
@@ -762,7 +714,7 @@
       {
         id: 'minecraft_river',
         name: '原版河流与山谷',
-        dataUrl: window.RIVER_SAMPLE_BASE64 || 'assets/sample_minecraft_river.png'
+        dataUrl: 'assets/sample_minecraft_river_clean.png'
       }
     ];
   }
@@ -797,12 +749,12 @@
       this.bindEvents();
       this.renderPresets();
       this.draw3DIcons();
+      this.initialized = true;
 
       const presets = generatePresetSamples();
       if (presets.length > 0) {
         await this.loadSourceImage(presets[0].dataUrl);
       }
-      this.initialized = true;
     }
 
     draw3DIcons() {
@@ -838,7 +790,6 @@
       this.fileInput = document.getElementById('image-file-input');
       this.presetList = document.getElementById('preset-samples-list');
 
-      this.sizeButtons = document.querySelectorAll('.size-btn');
       this.modeSelect = document.getElementById('mode-select');
       this.ditherSelect = document.getElementById('dither-select');
       this.showFrameToggle = document.getElementById('show-frame-toggle');
@@ -918,19 +869,6 @@
               break;
             }
           }
-        }
-      });
-
-      // 4. 切换画框尺寸 (白桦木告示牌 ➔ 橡木告示牌选中)
-      document.addEventListener('click', (e) => {
-        const btn = e.target.closest('.size-btn');
-        if (btn) {
-          sound.playBambooDoorOpen();
-          document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          this.params.targetWidth = parseInt(btn.dataset.w);
-          this.params.targetHeight = parseInt(btn.dataset.h);
-          this.updateArt();
         }
       });
 
