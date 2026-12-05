@@ -1,13 +1,16 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/001",
+      "destination": "/?mode=6",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
-      "source": "/machinarium",
-      "destination": "/machinarium.html"
-    },
-    {
       "source": "/m9",
-      "destination": "/machinarium.html"
+      "destination": "/machinarium"
     }
   ],
   "headers": [
