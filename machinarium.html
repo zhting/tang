@@ -704,6 +704,70 @@ const yardSprites = {
     drum: [258, 0, 78, 110]
 };
 
+const chapterAtlases = {
+    pole: 'utility', bird: 'utility', fishing: 'utility',
+    fan_quiz: 'rooms', band: 'rooms', gomoku: 'rooms',
+    bubble: 'panels', plug: 'panels', shoot: 'panels', spider: 'panels'
+};
+const chapterSprites = {
+    utility: ['pole', 'quadruped', 'bird', 'relay', 'rod', 'gear'],
+    rooms: ['rotor', 'bass', 'horn', 'drum', 'board', 'token'],
+    panels: ['locket', 'socket', 'monitor', 'key', 'spider', 'drone']
+};
+const chapterBackgrounds = new Map();
+const atlasImages = new Map();
+const walkingChapters = new Set(['junkyard', 'pole', 'bird', 'fishing', 'band']);
+const maxChapterBackgrounds = 3;
+const spriteSize = 144;
+const spriteStride = spriteSize + 2;
+
+function getArtChapter() {
+    if (state.ui.book.subState === 'gaming') return 'spider';
+    return state.mode.startsWith('movie') ? 'bubble' : state.mode;
+}
+
+function requestArt(images, name, file, limit = Infinity) {
+    const existing = images.get(name);
+    if (existing) {
+        images.delete(name);
+        images.set(name, existing);
+        return;
+    }
+    const asset = { bitmap: null };
+    images.set(name, asset);
+    if (images.size > limit) images.delete(images.keys().next().value);
+    const bitmap = new Image();
+    bitmap.decoding = 'async';
+    bitmap.src = `assets/mode9/chapters/${file}.webp`;
+    bitmap.decode().then(() => {
+        if (images.get(name) !== asset) return;
+        asset.bitmap = bitmap;
+        const chapter = getArtChapter();
+        if (chapter === name || chapterAtlases[chapter] === name) requestGameFrame();
+    }).catch(() => {
+        if (images.get(name) === asset) images.delete(name);
+    });
+}
+
+function loadChapterArt(chapter) {
+    const atlas = chapterAtlases[chapter];
+    if (!atlas) return;
+    requestArt(chapterBackgrounds, chapter, chapter, maxChapterBackgrounds);
+    if (!state.mode.startsWith('movie') || chapter === 'spider') {
+        requestArt(atlasImages, atlas, `props-${atlas}`);
+    }
+}
+
+function drawChapterSprite(atlas, name, x, y, w, h, target = ctx) {
+    const bitmap = atlasImages.get(atlas)?.bitmap;
+    if (!bitmap) return false;
+    const index = chapterSprites[atlas].indexOf(name);
+    const sx = (index % 3) * spriteStride;
+    const sy = Math.floor(index / 3) * spriteStride;
+    target.drawImage(bitmap, sx, sy, spriteSize, spriteSize, x, y, w, h);
+    return true;
+}
+
 function loadYardArt() {
     if (yardArt.background) return;
     yardArt.background = new Image();
@@ -790,16 +854,16 @@ const state = {
     junkyard: createJunkyard(),
     poleScene: { panelOpen: false, grid: [1, 0, 2, 3, 5, 4, 6, 7, 8], solved: false, cat: { y: 100, fallY: 100, shocked: false, dead: false } },
     birdScene: { bird: { x: 740, y: 90, status: 'idle', tBlock: null, p: 0 }, blocks: [ {x:630, y:300, w:32, h:32, lit:false, fall:false, vy:0}, {x:720, y:300, w:32, h:32, lit:false, fall:false, vy:0} ] },
-    fishing: { state: 'idle', castProgress: 0, hookX: 200, hookY: 450, rodAngle: -Math.PI/4, targetAngle: -Math.PI/4, ripples: [], caughtItem: false },
+    fishing: { state: 'idle', castProgress: 0, castX: 200, hookX: 200, hookY: 450, rodAngle: -Math.PI * 0.72, ripples: [], caughtItem: false },
     fanQuiz: {
         currentIndex: 0, solved: false, wrongTimer: 0, angerLevel: 0,
         questions: [
-            { options: ["▲", "●", "■", "♦"], correct: 1 },
-            { options: ["⬆️", "⬇️", "⬅️", "➡️"], correct: 0 },
-            { options: ["⬢", "⬡", "★", "⯁"], correct: 2 }
+            { sequence: '▲   ●   ▲   ●   ▲   ?', options: ["▲", "●", "■", "♦"], correct: 1 },
+            { sequence: '⬇️   ⬆️   ⬇️   ⬆️   ⬇️   ?', options: ["⬆️", "⬇️", "⬅️", "➡️"], correct: 0 },
+            { sequence: '⬢   ⬡   ★   ⬢   ⬡   ?', options: ["⬢", "⬡", "★", "⯁"], correct: 2 }
         ]
     },
-    gomoku: { board: Array(12).fill().map(()=>Array(12).fill(0)), turn: true, winner: null },
+    gomoku: { board: Array.from({ length: 12 }, () => Array(12).fill(0)), turn: true, winner: null, revision: 0 },
     plug: {
         nodes: [
             { x: 420, y: 200, s: 'green', t: 'green' }, { x: 520, y: 200, s: 'red', t: 'green' }, { x: 620, y: 200, s: 'red', t: 'red' },
@@ -810,7 +874,7 @@ const state = {
         selected: null, solved: false
     },
     shoot: { px: 420, py: 420, mx: 362, my: 100, mw: 300, mh: 350, key: false, flies: [] },
-    spiderGame: { level: 1, player: { x: 512, y: 288, r: 12, speed: 4.5 }, bullets: [], spiders: [], spawnT: 0, required: 10, kills: 0, over: false },
+    spiderGame: { level: 1, player: { x: 512, y: 288, r: 12 }, bullets: [], spiders: [], spawnT: 0, required: 10, kills: 0, over: false, won: false },
     movie: { mode: 'none', timer: 0, chap: 0 },
     mouse: { x: -1, y: -1, hover: null }
 };
@@ -818,18 +882,17 @@ const state = {
 // ==========================================
 // 🎨 画布主渲染与动画绘制核心
 // ==========================================
-function drawBaseWorld() {
-    const { mode } = state;
-    const hasFloor = mode !== 'shoot' && mode !== 'plug' && !mode.startsWith('movie');
-    const background = mode === 'junkyard' && yardArt.background?.naturalWidth
+function drawBaseWorld(chapter) {
+    const hasFloor = chapter !== 'shoot' && chapter !== 'plug' && chapter !== 'spider' && !state.mode.startsWith('movie');
+    const background = chapter === 'junkyard' && yardArt.background?.naturalWidth
         ? yardArt.background
-        : hasFloor ? tex.floor : tex.paper;
+        : chapterBackgrounds.get(chapter)?.bitmap || (hasFloor ? tex.floor : tex.paper);
     ctx.drawImage(background, 0, 0);
 }
 
 function drawJosef() {
-    if (state.josef.isDone || state.mode === 'menu' || state.mode === 'shoot' || state.mode === 'plug' || state.mode.startsWith('movie')) return;
-    if (state.josef.isSwinging) {
+    if (state.josef.isDone || !walkingChapters.has(state.mode)) return;
+    if (state.mode === 'junkyard' && state.josef.isSwinging) {
         let p = state.josef.swingP, sa = -Math.PI/3 + Math.sin(p * Math.PI) * (Math.PI/1.5);
         ctx.save(); ctx.translate(state.junkyard.pole.x + 15, state.junkyard.pole.y + 55); ctx.rotate(sa);
         ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,160); ctx.stroke();
@@ -911,41 +974,90 @@ function drawJunkyardModule() {
 }
 
 function drawPoleModule() {
-    let ps = state.poleScene; ctx.fillStyle = '#3a2b1d'; ctx.fillRect(490, 80, 20, 400);
-    if(!ps.cat.dead) { ctx.save(); ctx.translate(500, ps.cat.fallY); if(ps.cat.shocked) ctx.translate((Math.random()-0.5)*5,0); ctx.fillStyle = '#352f29'; ctx.fillRect(-12,-18,24,18); ctx.restore(); }
-    ctx.fillStyle = '#54412f'; ctx.fillRect(485, 250, 30, 40); ctx.fillStyle = ps.solved ? '#3cb82a' : '#b82a14'; ctx.beginPath(); ctx.arc(500,270,4,0,Math.PI*2); ctx.fill();
+    const ps = state.poleScene;
+    if (!drawChapterSprite('utility', 'pole', 454, 72, 92, 410)) {
+        ctx.fillStyle = '#3a2b1d';
+        ctx.fillRect(490, 80, 20, 400);
+    }
+    if (!ps.cat.dead) {
+        const x = 466 + (ps.cat.shocked ? (Math.random() - 0.5) * 5 : 0);
+        if (!drawChapterSprite('utility', 'quadruped', x, ps.cat.fallY - 26, 68, 38)) {
+            ctx.fillStyle = '#352f29';
+            ctx.fillRect(x + 22, ps.cat.fallY - 18, 24, 18);
+        }
+    }
+    ctx.fillStyle = '#272a26';
+    ctx.strokeStyle = '#d1a16f';
+    ctx.lineWidth = 2;
+    ctx.fillRect(484, 250, 32, 40);
+    ctx.strokeRect(484, 250, 32, 40);
+    ctx.fillStyle = ps.solved ? '#8de0a3' : '#f2a35c';
+    ctx.beginPath();
+    ctx.arc(500, 270, 6, 0, Math.PI * 2);
+    ctx.fill();
+    if (!ps.solved && !ps.panelOpen) {
+        drawSceneCaption('升高', 948, 187, 56);
+        drawSceneCaption('升高后检查电箱', 52, 503, 168);
+    }
     if (ps.panelOpen) {
-        ctx.fillStyle = 'rgba(10,7,5,0.9)'; ctx.fillRect(0,0,1024,576);
-        ctx.fillStyle = '#3d2e20'; ctx.strokeStyle = '#19110a'; ctx.lineWidth = 5; ctx.fillRect(362,138,300,300); ctx.strokeRect(362,138,300,300);
+        ctx.fillStyle = 'rgba(13,22,23,0.78)'; ctx.fillRect(0,0,1024,576);
+        ctx.fillStyle = '#222a28'; ctx.strokeStyle = '#91734f'; ctx.lineWidth = 3; ctx.fillRect(352,94,320,354); ctx.strokeRect(352,94,320,354);
+        ctx.fillStyle = '#f4d3a4'; ctx.font = '14px sans-serif'; ctx.fillText('滑动接线块，按编号排好电路', 370, 122);
         for(let i=0; i<9; i++) {
             let v = ps.grid[i]; if(v===8) continue; let gx = 362+(i%3)*100, gy = 138+Math.floor(i/3)*100;
-            ctx.fillStyle = '#5c4530'; ctx.fillRect(gx+4,gy+4,92,92); ctx.strokeStyle = '#cf9136'; ctx.lineWidth = 6; ctx.beginPath();
-            if(v<3){ ctx.moveTo(gx+10,gy+50); ctx.lineTo(gx+90,gy+50); } else { ctx.moveTo(gx+50,gy+10); ctx.lineTo(gx+50,gy+90); } ctx.stroke();
+            if (!drawChapterSprite('utility', 'relay', gx + 4, gy + 4, 92, 92)) {
+                ctx.fillStyle = '#66523a'; ctx.fillRect(gx + 4, gy + 4, 92, 92);
+            }
+            ctx.fillStyle = '#192221'; ctx.fillRect(gx + 33, gy + 33, 34, 34);
+            ctx.fillStyle = '#ffe0a8'; ctx.font = 'bold 20px monospace'; ctx.fillText(v + 1, gx + 44, gy + 57);
         }
     }
 }
 
 function drawBirdModule() {
-    let bs = state.birdScene; ctx.strokeStyle = '#2b1b10'; ctx.lineWidth = 2; drawHandDrawnShape([{x:600,y:315},{x:850,y:315}]);
-    bs.blocks.forEach(b => { if(!b.fall||b.y<450) { ctx.fillStyle = b.lit ? '#e6ad3c' : '#473627'; ctx.fillRect(b.x, b.y, b.w, b.h); } });
-    ctx.save(); ctx.translate(bs.bird.x, bs.bird.y); let ws = Math.sin(Date.now()*0.025)*14;
+    const bs = state.birdScene;
+    ctx.strokeStyle = '#302d27'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(565, 304); ctx.quadraticCurveTo(724, 326, 866, 304); ctx.stroke();
+    for (const b of bs.blocks) {
+        if (b.fall && b.y >= 450) continue;
+        if (!drawChapterSprite('utility', 'relay', b.x, b.y, b.w, b.h)) {
+            ctx.fillStyle = '#514536'; ctx.fillRect(b.x, b.y, b.w, b.h);
+        }
+        ctx.fillStyle = b.lit ? '#fff1a2' : '#3f2a22';
+        ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    const hover = Math.sin(performance.now() * 0.008);
+    if (drawChapterSprite('utility', 'bird', bs.bird.x - 38, bs.bird.y - 22 + hover * 7, 76, 45)) return;
+    ctx.save(); ctx.translate(bs.bird.x, bs.bird.y); let ws = hover * 14;
     ctx.fillStyle = '#4a3f34'; ctx.beginPath(); ctx.ellipse(0,0,20,13,0,0,Math.PI*2); ctx.fill();
     ctx.fillStyle = '#362d25'; ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(-18,-12+ws); ctx.lineTo(5,0); ctx.fill();
     ctx.fillStyle = '#bf9e33'; ctx.fillRect(14,-3,10,6); ctx.restore();
 }
 
 function drawFishingModule() {
-    ctx.fillStyle = '#0f140e'; ctx.fillRect(0, 440, 450, 136); ctx.strokeStyle = '#222d1f'; ctx.lineWidth = 4; drawHandDrawnShape([{x:0, y:440}, {x:450, y:440}]);
+    if (!chapterBackgrounds.get('fishing')?.bitmap) {
+        ctx.fillStyle = '#132b2a'; ctx.fillRect(0, 440, 450, 136);
+    }
     let f = state.fishing;
-    ctx.save(); ctx.translate(state.josef.x + 12, state.josef.y - 40); ctx.rotate(f.rodAngle); ctx.strokeStyle='#cf9b46'; ctx.lineWidth=3.5; drawHandDrawnShape([{x:0,y:0},{x:110,y:0}]);
-    let tipX = state.josef.x+12+(Math.cos(f.rodAngle)*110); let tipY = state.josef.y-40+(Math.sin(f.rodAngle)*110); ctx.restore();
+    const rodX = state.josef.x - 12;
+    const rodY = state.josef.y - 40;
+    ctx.save(); ctx.translate(rodX, rodY); ctx.rotate(f.rodAngle);
+    if (!drawChapterSprite('utility', 'rod', 0, -12, 110, 24)) {
+        ctx.strokeStyle = '#cf9b46'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(110, 0); ctx.stroke();
+    }
+    const tipX = rodX + Math.cos(f.rodAngle) * 110;
+    const tipY = rodY + Math.sin(f.rodAngle) * 110;
+    ctx.restore();
     if(f.state!=='idle') {
         ctx.strokeStyle='rgba(230,230,230,0.7)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(tipX,tipY);
         ctx.quadraticCurveTo((tipX+f.hookX)/2, Math.max(tipY,f.hookY)+30, f.hookX, f.hookY); ctx.stroke();
         ctx.fillStyle='#bf3c24'; ctx.beginPath(); ctx.arc(f.hookX,f.hookY,4,0,Math.PI*2); ctx.fill();
     }
-    if (f.state === 'reeling' || f.caughtItem) {
-        ctx.fillStyle = '#c49a45'; ctx.font = '16px sans-serif'; ctx.fillText('⚙️', f.hookX - 8, f.hookY + 16);
+    if (f.state === 'reeling') {
+        if (!drawChapterSprite('utility', 'gear', f.hookX - 10, f.hookY, 20, 20)) {
+            ctx.fillStyle = '#c49a45'; ctx.font = '16px sans-serif'; ctx.fillText('⚙️', f.hookX - 8, f.hookY + 16);
+        }
     }
     for (const ripple of f.ripples) {
         ctx.strokeStyle = `rgba(180, 210, 170, ${1 - ripple.r / 30})`;
@@ -954,87 +1066,178 @@ function drawFishingModule() {
         ctx.ellipse(ripple.x, ripple.y, ripple.r, ripple.r * 0.35, 0, 0, Math.PI * 2);
         ctx.stroke();
     }
-    ctx.fillStyle = '#8e7960'; ctx.font = '12px monospace';
-    ctx.fillText("🎣 点击水池区域抛竿 / 点击约瑟夫收杆 (后摇阻尼物理)", 480, 470);
+    drawSceneCaption(f.caughtItem && f.state === 'idle' ? '从水池捞起了齿轮' : '点击左侧水池抛竿，点击角色收竿', 502, 500, 308);
 }
 
+function drawSceneCaption(label, x, y, w) {
+    ctx.fillStyle = 'rgba(18,25,24,0.92)';
+    ctx.fillRect(x, y, w, 34);
+    ctx.fillStyle = '#eee2c9';
+    ctx.font = '14px sans-serif';
+    ctx.fillText(label, x + 14, y + 22);
+}
+
+function createSurface(width, height) {
+    const surface = document.createElement('canvas');
+    surface.width = width;
+    surface.height = height;
+    return surface.getContext('2d');
+}
+
+let fanPanel;
+let fanPanelKey;
 function drawFanQuizModule() {
-    let q = state.fanQuiz; ctx.save(); ctx.translate(180, 288); ctx.strokeStyle='#2b1c11'; ctx.lineWidth=8; ctx.beginPath(); ctx.arc(0,0,130,0,Math.PI*2); ctx.stroke();
-    let speed = q.solved?0:Date.now()*(0.012 + (q.angerLevel||0)*0.01); ctx.rotate(speed);
-    ctx.fillStyle=q.angerLevel>=3?'#b8341d':'#423324';
-    for(let i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.fillRect(-20,-120,40,110); } ctx.restore();
-    let px=460, py=70, pw=480, ph=420; ctx.fillStyle='#ebdcb9'; ctx.strokeStyle='#382617'; ctx.lineWidth=5; ctx.fillRect(px,py,pw,ph); ctx.strokeRect(px,py,pw,ph);
-    ctx.fillStyle = q.solved?'#47bd35':'#bd3524'; if(q.wrongTimer>0 && Math.floor(Date.now()/100)%2===0) ctx.fillStyle='#fff';
-    ctx.beginPath(); ctx.arc(px+pw/2,py+30,8,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    let curData = q.questions[q.currentIndex];
-    ctx.fillStyle='#382617'; ctx.font='bold 16px sans-serif';
-    ctx.fillText(`💨 温室风扇智商测试 (第 ${q.currentIndex+1} / 3 题)`, px+30, py+35);
-    ctx.font='bold 22px monospace'; ctx.fillText("❓ 请选择下一序列图案:", px+30, py+120);
-    for(let i=0; i<4; i++) {
-        let bx=px+30+i*110, by=py+270; ctx.fillStyle='#2d1e14'; ctx.strokeStyle='#5c432d'; ctx.lineWidth=2.5; ctx.fillRect(bx,by,95,55); ctx.strokeRect(bx,by,95,55);
-        ctx.fillStyle='#fae0c2'; ctx.font='bold 24px sans-serif'; ctx.fillText(curData.options[i], bx+32, by+36);
+    const q = state.fanQuiz;
+    const now = performance.now();
+    ctx.save(); ctx.translate(210, 288);
+    ctx.strokeStyle = '#a37b50'; ctx.fillStyle = '#132122'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, 130, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.rotate(q.solved ? 0 : now * (0.012 + q.angerLevel * 0.006));
+    if (!drawChapterSprite('rooms', 'rotor', -117, -117, 234, 234)) {
+        ctx.fillStyle = '#667870';
+        for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI / 2); ctx.fillRect(-20, -112, 40, 110);
+        }
     }
-    ctx.fillStyle='#5c432d'; ctx.font='12px sans-serif';
-    if(q.solved) {
-        ctx.fillStyle='#2e7d32'; ctx.font='bold 13px sans-serif'; ctx.fillText("🎉 风扇彻底过热罢工停转！通风管道敞开！", px+30, py+380);
-    } else {
-        ctx.fillText("💡 原版技巧：选对可过关；但故意激怒风扇（答错3次）能让它气炸停转通关！", px+30, py+380);
+    ctx.restore();
+
+    const key = q.currentIndex + (q.solved ? q.questions.length : 0);
+    if (fanPanelKey !== key) {
+        fanPanel ??= createSurface(480, 420);
+        const panel = fanPanel;
+        panel.fillStyle = '#202e2c'; panel.fillRect(0, 0, 480, 420);
+        panel.strokeStyle = '#aa865c'; panel.lineWidth = 2; panel.strokeRect(2, 2, 476, 416);
+        panel.fillStyle = '#efd6af'; panel.font = 'bold 17px sans-serif';
+        panel.fillText(`温室风扇 · 第 ${q.currentIndex + 1} / 3 题`, 30, 38);
+        panel.fillStyle = '#f1e6cb'; panel.font = 'bold 23px sans-serif';
+        panel.fillText('选择下一序列图案', 30, 120);
+        const question = q.questions[q.currentIndex];
+        panel.font = 'bold 29px sans-serif';
+        panel.fillText(question.sequence, 30, 208);
+        for (let i = 0; i < 4; i++) {
+            const x = 30 + i * 110;
+            panel.fillStyle = '#344740'; panel.fillRect(x, 270, 95, 55);
+            panel.strokeStyle = '#788878'; panel.strokeRect(x, 270, 95, 55);
+            panel.fillStyle = '#fae0c2'; panel.font = 'bold 24px sans-serif';
+            panel.fillText(question.options[i], x + 36, 306);
+        }
+        panel.fillStyle = q.solved ? '#a3dfa3' : '#d9c6a4'; panel.font = '14px sans-serif';
+        panel.fillText(q.solved ? '风扇已停止，通风管道已打开。' : '答对三题或答错三次，均可使风扇停转。', 30, 380);
+        fanPanelKey = key;
     }
+    ctx.drawImage(fanPanel.canvas, 460, 70);
+    ctx.fillStyle = q.wrongTimer > 0 && Math.floor(now / 100) % 2 === 0 ? '#fff'
+        : q.solved ? '#a3dfa3' : '#e19464';
+    ctx.beginPath(); ctx.arc(900, 102, 7, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawBandModule() {
-    let pulse = Math.sin(Date.now()*0.015) * 4;
-    ctx.fillStyle = '#6e563d'; ctx.fillRect(280, 260 - pulse, 35, 190 + pulse); ctx.strokeRect(280, 260 - pulse, 35, 190 + pulse);
-    ctx.fillStyle = '#423326'; ctx.fillRect(480, 310, 70, 140); ctx.strokeRect(480, 310, 70, 140);
-    ctx.fillStyle = '#8f7358'; ctx.fillRect(700, 290 + pulse/2, 45, 160 - pulse/2); ctx.strokeRect(700, 290 + pulse/2, 45, 160 - pulse/2);
+    const pulse = Math.sin(performance.now() * 0.007) * 4;
+    ctx.fillStyle = '#9a7956';
+    if (!drawChapterSprite('rooms', 'bass', 265, 235 - pulse, 108, 235 + pulse)) ctx.fillRect(290, 260, 38, 190);
+    if (!drawChapterSprite('rooms', 'drum', 450, 328, 143, 147)) ctx.fillRect(480, 325, 70, 125);
+    if (!drawChapterSprite('rooms', 'horn', 666, 294 + pulse, 147, 172 - pulse)) ctx.fillRect(700, 290, 45, 160);
 }
 
+const boardPosition = { x: 332, y: 48, cell: 400 / 11 };
+let gomokuSurface;
+let gomokuRevision = -1;
+let gomokuArt;
 function drawGomokuModule() {
-    let bx = 332, by = 48, bs = 400, cs = 400 / 11;
-    ctx.fillStyle = '#5c4530'; ctx.strokeStyle = '#2b1b11'; ctx.lineWidth = 5; ctx.fillRect(bx, by, bs, bs); ctx.strokeRect(bx, by, bs, bs);
-    ctx.strokeStyle = '#382618'; ctx.lineWidth = 1.5;
-    for(let i=0; i<12; i++) {
-        ctx.beginPath(); ctx.moveTo(bx + i*cs, by); ctx.lineTo(bx + i*cs, by + bs); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(bx, by + i*cs); ctx.lineTo(bx + bs, by + i*cs); ctx.stroke();
-    }
-    for(let r=0; r<12; r++) {
-        for(let c=0; c<12; c++) {
-            let val = state.gomoku.board[r][c];
-            if(val === 1) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(bx + c*cs, by + r*cs, 12, 0, Math.PI*2); ctx.fill(); }
-            else if(val === 2) { ctx.fillStyle = '#e8d9c7'; ctx.beginPath(); ctx.arc(bx + c*cs, by + r*cs, 12, 0, Math.PI*2); ctx.fill(); }
+    const { x, y, cell } = boardPosition;
+    const game = state.gomoku;
+    const art = atlasImages.get('rooms')?.bitmap;
+    if (game.revision !== gomokuRevision || gomokuArt !== art) {
+        const edge = 24;
+        gomokuSurface ??= createSurface(448, 448);
+        const board = gomokuSurface;
+        board.fillStyle = '#ac8153';
+        board.fillRect(0, 0, 448, 448);
+        drawChapterSprite('rooms', 'board', 0, 0, 448, 448, board);
+        board.strokeStyle = '#34261c'; board.lineWidth = 1.5;
+        board.beginPath();
+        for (let i = 0; i < 12; i++) {
+            const p = edge + i * cell;
+            board.moveTo(p, edge); board.lineTo(p, 424);
+            board.moveTo(edge, p); board.lineTo(424, p);
         }
+        board.stroke();
+        for (let r = 0; r < 12; r++) {
+            for (let c = 0; c < 12; c++) {
+                const piece = game.board[r][c];
+                if (!piece) continue;
+                const px = edge + c * cell;
+                const py = edge + r * cell;
+                if (piece === 2 && drawChapterSprite('rooms', 'token', px - 13, py - 13, 26, 26, board)) continue;
+                board.fillStyle = piece === 1 ? '#1e2729' : '#edce8e';
+                board.strokeStyle = '#40352e';
+                board.beginPath(); board.arc(px, py, 12, 0, Math.PI * 2); board.fill(); board.stroke();
+            }
+        }
+        gomokuRevision = game.revision;
+        gomokuArt = art;
     }
-    ctx.fillStyle = '#a89176'; ctx.font = '13px monospace'; ctx.fillText("🚬 老烟枪正在盯着你落子... (黑螺丝钉 VS 白齿轮)", 50, 140);
-    if(state.gomoku.winner) ctx.fillText(state.gomoku.winner==='player'?"🎉 你赢了！":"❌ 你输了！", 50, 200);
+    ctx.drawImage(gomokuSurface.canvas, x - 24, y - 24);
+    drawSceneCaption(game.winner ? (game.winner === 'player' ? '你赢了' : game.winner === 'draw' ? '平局' : '对手赢了')
+        : game.turn ? '轮到你落子 · 黑色棋子' : '对手正在落子', 43, 116, 190);
 }
 
 function drawBubbleModule() {
-    ctx.save(); ctx.translate(512, 180);
-    ctx.fillStyle = 'rgba(250, 245, 230, 0.94)'; ctx.strokeStyle = '#261a0f'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.ellipse(0, 0, 160, 95, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3d2613'; ctx.font = 'bold 13px sans-serif';
-    ctx.fillText("【垃圾场待机发呆回忆】", -60, -30); ctx.font='24px sans-serif'; ctx.fillText("🤖 ❤️ 🤖 (女友甜蜜回忆)", -110, 20);
-    ctx.restore();
-    ctx.fillStyle='#2b1a0f'; ctx.fillRect(380,340,260,34); ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.fillText("点击切换女友/博士剧情电影", 410, 362);
+    ctx.fillStyle = 'rgba(23,40,42,0.92)'; ctx.strokeStyle = '#bc9669'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(512, 195, 167, 118, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (!drawChapterSprite('panels', 'locket', 466, 114, 92, 108)) {
+        ctx.fillStyle = '#a6c9c5';
+        ctx.beginPath(); ctx.ellipse(512, 169, 32, 46, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fae1b6'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('遗落的记忆吊坠', 512, 263);
+    ctx.textAlign = 'start';
+    drawSceneCaption('打开回忆', 398, 336, 103);
+    drawSceneCaption('前往放映室', 522, 336, 104);
 }
 
 function drawPlugModule() {
-    let p = state.plug;
-    ctx.fillStyle = '#82715e'; ctx.font = 'bold 18px Courier New'; ctx.fillText("🧠 最终塔楼：博士脑部清除病毒红绿矩阵插销 🧠", 180, 70);
+    const p = state.plug;
+    drawSceneCaption('选中两个插销交换位置，使灯色与外圈一致', 318, 66, 404);
+    ctx.fillStyle = 'rgba(14,25,25,0.83)'; ctx.fillRect(362, 132, 316, 314);
+    ctx.strokeStyle = '#746a52'; ctx.lineWidth = 2; ctx.strokeRect(362, 132, 316, 314);
+    ctx.beginPath();
+    for (const [a, b] of p.lines) {
+        ctx.moveTo(p.nodes[a].x, p.nodes[a].y); ctx.lineTo(p.nodes[b].x, p.nodes[b].y);
+    }
+    ctx.stroke();
     p.nodes.forEach((n, idx) => {
-        ctx.strokeStyle = n.t === 'green' ? '#3cb82e' : '#b82a14'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(n.x, n.y, 22, 0, Math.PI*2); ctx.stroke();
-        ctx.fillStyle = n.s === 'green' ? '#4fe63c' : '#e63c22'; if(p.selected === idx) ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(n.x, n.y, 14, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        drawChapterSprite('panels', 'socket', n.x - 30, n.y - 30, 60, 60);
+        ctx.strokeStyle = n.t === 'green' ? '#83dfaa' : '#ef916c'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(n.x, n.y, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = p.selected === idx ? '#fff2ba' : n.s === 'green' ? '#83dfaa' : '#ef916c';
+        ctx.beginPath(); ctx.arc(n.x, n.y, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#232927'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(n.x - 5, n.y); ctx.lineTo(n.x + 5, n.y);
+        if (n.s === 'green') { ctx.moveTo(n.x, n.y - 5); ctx.lineTo(n.x, n.y + 5); }
+        ctx.stroke();
     });
-    if(p.solved) { ctx.fillStyle = '#4fe63c'; ctx.font = 'bold 20px sans-serif'; ctx.fillText("🎯 病毒清理干净！博士核心危机解除！大结局通关！", 250, 470); }
+    if (p.solved) drawSceneCaption('插销已匹配，博士核心恢复运行', 396, 464, 248);
 }
 
 function drawShootModule() {
-    let s = state.shoot; ctx.strokeStyle = '#3a5435'; ctx.lineWidth = 5; ctx.strokeRect(s.mx, s.my, s.mw, s.mh);
-    ctx.fillStyle = '#0f140e'; ctx.fillRect(s.mx+2, s.my+2, s.mw-4, s.mh-4);
-    if(!s.key) { ctx.fillStyle = '#d4aa3b'; ctx.font = '20px sans-serif'; ctx.fillText("🔑", s.mx + 135, s.my + 120); }
-    ctx.fillStyle = '#6cb85c'; ctx.fillRect(s.px, s.py, 16, 16);
-    s.flies.forEach(f => { ctx.fillStyle = '#ff4433'; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, Math.PI*2); ctx.fill(); });
+    const s = state.shoot;
+    const hasMonitor = drawChapterSprite('panels', 'monitor', 345, 53, 334, 506);
+    ctx.fillStyle = hasMonitor ? 'rgba(19,32,29,0.85)' : '#13201d';
+    ctx.fillRect(s.mx, s.my, s.mw, s.mh);
+    if (!hasMonitor) {
+        ctx.strokeStyle = '#778962'; ctx.lineWidth = 3; ctx.strokeRect(s.mx, s.my, s.mw, s.mh);
+    }
+    if (!s.key && !drawChapterSprite('panels', 'key', s.mx + 125, s.my + 110, 30, 20)) {
+        ctx.fillStyle = '#d4aa3b'; ctx.fillRect(s.mx + 131, s.my + 116, 18, 8);
+    }
+    if (!drawChapterSprite('panels', 'drone', s.px, s.py, 16, 16)) {
+        ctx.fillStyle = '#9cdbaf'; ctx.fillRect(s.px, s.py, 16, 16);
+    }
+    ctx.fillStyle = '#ed8c6a'; ctx.beginPath();
+    for (const f of s.flies) { ctx.moveTo(f.x + 4, f.y); ctx.arc(f.x, f.y, 4, 0, Math.PI * 2); }
+    ctx.fill();
+    drawSceneCaption(s.key ? '已拾取钥匙' : '方向键或 WASD 移动，拾取钥匙', 362, 515, 300);
 }
 
 function drawMovieModule(type) {
@@ -1082,18 +1285,38 @@ function drawMovieModule(type) {
 }
 
 function drawSpiderGameWindow() {
-    ctx.fillStyle = 'rgba(10,8,6,0.92)'; ctx.fillRect(0,0,1024,576);
-    let sx = 312, sy = 88, sw = 400, sh = 400;
-    ctx.fillStyle = '#2b2016'; ctx.strokeStyle = '#140f09'; ctx.lineWidth = 5; ctx.fillRect(sx, sy, sw, sh); ctx.strokeRect(sx, sy, sw, sh);
-    ctx.fillStyle = '#1b241a'; ctx.fillRect(sx+10, sy+10, sw-20, sh-20);
-    ctx.fillStyle = '#9df092'; ctx.font = 'bold 12px monospace';
-    ctx.fillText(`🕷️ SPIDER SHOOTER (击杀: ${state.spiderGame.kills}/${state.spiderGame.required})`, sx + 16, sy + 28);
-    ctx.fillStyle = '#ff6b6b'; ctx.font = 'bold 12px monospace';
-    ctx.fillText('[✖ 关闭 (ESC)]', sx + sw - 110, sy + 28);
-    if (state.spiderGame.over) { ctx.fillStyle='#b82c16'; ctx.font='bold 16px monospace'; ctx.fillText("⚙️ MECHANISM JAMMED (点击重来) ⚙️", sx+60, sy+190); return; }
-    let p = state.spiderGame.player; ctx.save(); ctx.translate(p.x, p.y); ctx.strokeStyle = '#8ab881'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0,0,p.r,0,Math.PI * 2); ctx.stroke(); ctx.restore();
-    state.spiderGame.bullets.forEach(b => { ctx.fillStyle = b.ie?'#ff4422':'#9df092'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2); ctx.fill(); });
-    state.spiderGame.spiders.forEach(sp => { ctx.save(); ctx.translate(sp.x, sp.y); ctx.fillStyle = sp.ib?'#8f652d':(sp.ir?'#bd2e19':'#332921'); ctx.beginPath(); ctx.arc(0,0,sp.r,0,Math.PI * 2); ctx.fill(); ctx.restore(); });
+    const s = state.spiderGame;
+    ctx.fillStyle = 'rgba(15,30,28,0.72)'; ctx.fillRect(312, 88, 400, 400);
+    ctx.strokeStyle = '#b48a60'; ctx.lineWidth = 2; ctx.strokeRect(312, 88, 400, 400);
+    drawSceneCaption(s.level === 3 ? '清除核心守卫' : `第 ${s.level} 波 · 已击退 ${s.kills} / ${s.required}`, 313, 89, 286);
+    drawSceneCaption('关闭（Esc）', 599, 89, 112);
+    drawSceneCaption('方向键或 WASD 移动，点击瞄准射击', 354, 504, 316);
+    if (s.won) {
+        drawSceneCaption('核心守卫已清除 · 点击再玩', 396, 262, 232);
+        return;
+    }
+    if (s.over) {
+        drawSceneCaption('飞行器已损坏 · 点击重来', 399, 262, 226);
+        return;
+    }
+    const p = s.player;
+    if (!drawChapterSprite('panels', 'drone', p.x - 13, p.y - 13, 26, 26)) {
+        ctx.strokeStyle = '#a0d9bd'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(313, 124, 398, 363); ctx.clip();
+    ctx.fillStyle = '#9df092'; ctx.beginPath();
+    for (const b of s.bullets) {
+        ctx.moveTo(b.x + 3, b.y); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    for (const sp of s.spiders) {
+        const r = sp.r + (sp.ib ? 7 : 6);
+        if (drawChapterSprite('panels', 'spider', sp.x - r, sp.y - r, r * 2, r * 2)) continue;
+        ctx.fillStyle = sp.ib ? '#be8f55' : '#dd825f';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
 }
 
 function drawTopOverlayAndInventory() {
@@ -1108,25 +1331,56 @@ function drawTopOverlayAndInventory() {
 // ==========================================
 // ⚙️ 核心逻辑状态分发计算器
 // ==========================================
-function updateEngine() {
-    const inventory = state.inventory;
-    inventory.targetY = state.mouse.y >= 0 && state.mouse.y < 65 ? 0 : -62;
-    inventory.openY += (inventory.targetY - inventory.openY) * 0.16;
-    if (Math.abs(inventory.targetY - inventory.openY) < 0.1) inventory.openY = inventory.targetY;
-    if (state.ui.book.subState === 'gaming') {
-        let s = state.spiderGame; if (s.over) return; let p = s.player; s.spawnT++;
-        if (s.level===1 && s.spawnT%50===0 && s.kills<s.required) { let a=Math.random()*Math.PI*2; s.spiders.push({x:p.x+Math.cos(a)*250, y:p.y+Math.sin(a)*250, vx:-Math.cos(a)*1.2, vy:-Math.sin(a)*1.2, r:9, hp:1, ib:false}); }
-        if (s.level===2 && s.spawnT%35===0 && s.kills<s.required) { let a=Math.random()*Math.PI*2; s.spiders.push({x:p.x+Math.cos(a)*250, y:p.y+Math.sin(a)*250, vx:-Math.cos(a)*2.2, vy:-Math.sin(a)*2.2, r:8, hp:1, ir:true, ib:false}); }
-        s.bullets.forEach((b,bi) => { b.x+=b.vx; b.y+=b.vy; if(b.x<312||b.x>712||b.y<90||b.y>480) s.bullets.splice(bi,1); });
-        s.spiders.forEach((sp,spi) => {
-            sp.x+=sp.vx; sp.y+=sp.vy; if (Math.hypot(p.x-sp.x, p.y-sp.y) < p.r+sp.r) s.over = true;
-            s.bullets.forEach((b,bi) => { if(!b.ie && Math.hypot(b.x-sp.x, b.y-sp.y)<sp.r+3){ sp.hp--; s.bullets.splice(bi,1); if(sp.hp<=0){ s.spiders.splice(spi,1); playProceduralSound('pop'); if(s.level<3) s.kills++; if(sp.ib){ state.ui.book.subState='closed'; } } } });
-        });
-        if (s.level<3 && s.kills>s.required && s.spiders.length===0) { s.level++; s.kills=0; s.spawnT=0; if(s.level===3) s.spiders.push({x:512,y:180,vx:0.8,vy:0,r:32,hp:10,ib:true,ang:0}); }
-        return;
-    }
+function isWithin(x, y, radius) {
+    return x * x + y * y < radius * radius;
+}
 
-    let p = state.josef; let dx = p.targetX - p.x;
+function updateSpiderGame() {
+    const s = state.spiderGame;
+    if (s.over || s.won) return;
+    const p = s.player;
+    if (s.level < 3) {
+        const interval = s.level === 1 ? 50 : 35;
+        if (++s.spawnT % interval === 0 && s.kills + s.spiders.length < s.required) {
+            const angle = Math.random() * Math.PI * 2;
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            const speed = s.level === 1 ? 1.2 : 2.2;
+            s.spiders.push({ x: p.x + dx * 250, y: p.y + dy * 250, vx: -dx * speed, vy: -dy * speed, r: 9, hp: 1 });
+        }
+    }
+    for (let i = s.bullets.length - 1; i >= 0; i--) {
+        const b = s.bullets[i];
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < 312 || b.x > 712 || b.y < 124 || b.y > 488) s.bullets.splice(i, 1);
+    }
+    for (let i = s.spiders.length - 1; i >= 0; i--) {
+        const sp = s.spiders[i];
+        sp.x += sp.vx; sp.y += sp.vy;
+        if (sp.ib && (sp.x <= 350 || sp.x >= 674)) sp.vx *= -1;
+        if (isWithin(p.x - sp.x, p.y - sp.y, p.r + sp.r)) { s.over = true; return; }
+        for (let j = s.bullets.length - 1; j >= 0; j--) {
+            const b = s.bullets[j];
+            if (!isWithin(b.x - sp.x, b.y - sp.y, sp.r + 3)) continue;
+            s.bullets.splice(j, 1);
+            if (--sp.hp > 0) continue;
+            s.spiders.splice(i, 1);
+            playProceduralSound('pop');
+            if (sp.ib) s.won = true;
+            else s.kills++;
+            break;
+        }
+    }
+    if (s.level < 3 && s.kills === s.required) {
+        s.level++;
+        s.kills = 0;
+        s.spawnT = 0;
+        if (s.level === 3) s.spiders.push({ x: 512, y: 180, vx: 0.8, vy: 0, r: 32, hp: 10, ib: true });
+    }
+}
+
+function updateJosef(p) {
+    const dx = p.targetX - p.x;
     if (Math.abs(dx) > 1) { p.x += Math.sign(dx)*Math.min(p.speed, Math.abs(dx)); p.stepCount++; if(p.stepCount%22===0) playProceduralSound('step'); p.antennaAv += -Math.sign(dx)*0.01; }
     else {
         p.x = p.targetX;
@@ -1140,7 +1394,19 @@ function updateEngine() {
     if(p.idleState==='scratching'){ p.idleProgress+=0.04; if(p.idleProgress>=1) p.idleState='none'; }
     else if(p.idleState==='blinking'){ p.idleProgress+=0.08; if(p.idleProgress>=1) p.idleState='none'; }
     else if(p.idleState==='looking_foot'){ p.idleProgress+=0.03; if(p.idleProgress>=1) p.idleState='none'; }
+}
 
+function updateEngine() {
+    const inventory = state.inventory;
+    inventory.targetY = state.mouse.y >= 0 && state.mouse.y < 65 ? 0 : -62;
+    inventory.openY += (inventory.targetY - inventory.openY) * 0.16;
+    if (Math.abs(inventory.targetY - inventory.openY) < 0.1) inventory.openY = inventory.targetY;
+    if (state.ui.book.subState === 'gaming') {
+        updateSpiderGame();
+        return;
+    }
+    const p = state.josef;
+    if (walkingChapters.has(state.mode)) updateJosef(p);
     if (state.mode === 'junkyard') {
         const d = state.junkyard.drum;
         if (p.isAssembled && Math.abs(p.x - d.x) < 38 && p.mode === 'normal' && !d.vx) {
@@ -1174,20 +1440,24 @@ function updateEngine() {
     if (state.mode === 'fishing') {
         let fish = state.fishing;
         if(fish.state === 'casting') {
-            fish.castProgress+=0.04; fish.hookX=p.x-(fish.castProgress*340); fish.hookY=445-Math.sin(fish.castProgress*Math.PI)*120;
-            if(fish.castProgress>=1){
-                fish.state='fishing'; fish.caughtItem=true;
+            fish.castProgress = Math.min(1, fish.castProgress + 0.04);
+            fish.hookX = p.x + (fish.castX - p.x) * fish.castProgress;
+            fish.hookY = 445 - Math.sin(fish.castProgress * Math.PI) * 120;
+            if (fish.castProgress === 1) {
+                fish.state = 'fishing';
                 fish.ripples.push({x:fish.hookX, y:445, r:2});
                 playProceduralSound('splash');
             }
         } else if(fish.state==='reeling') {
             fish.hookX+=(p.x-fish.hookX)*0.15; fish.hookY+=(445-fish.hookY)*0.15;
-            if(Math.hypot(p.x-fish.hookX,445-fish.hookY)<18) { fish.state='idle'; playProceduralSound('pop'); }
+            if (isWithin(p.x - fish.hookX, 445 - fish.hookY, 18)) {
+                fish.state = 'idle'; fish.caughtItem = true; playProceduralSound('pop');
+            }
         }
-        if (fish.state === 'idle') fish.targetAngle = -Math.PI / 4;
-        else if (fish.state === 'casting') fish.targetAngle = -Math.PI / 1.1 + fish.castProgress * Math.PI * 0.8;
-        else fish.targetAngle = -Math.PI / 12;
-        fish.rodAngle += (fish.targetAngle - fish.rodAngle) * 0.15;
+        let targetAngle = -Math.PI * 0.72;
+        if (fish.state === 'casting') targetAngle = -Math.PI * (0.4 + fish.castProgress * 0.52);
+        else if (fish.state === 'fishing') targetAngle = -Math.PI * 0.91;
+        fish.rodAngle += (targetAngle - fish.rodAngle) * 0.15;
         for (let index = fish.ripples.length - 1; index >= 0; index--) {
             const ripple = fish.ripples[index];
             ripple.r += 0.6;
@@ -1200,22 +1470,27 @@ function updateEngine() {
 }
 
 function mainRenderLoop() {
-    drawBaseWorld();
-    if(state.mode==='junkyard') drawJunkyardModule();
-    else if(state.mode==='pole') drawPoleModule();
-    else if(state.mode==='bird') drawBirdModule();
-    else if(state.mode==='fishing') drawFishingModule();
-    else if(state.mode==='fan_quiz') drawFanQuizModule();
-    else if(state.mode==='band') drawBandModule();
-    else if(state.mode==='gomoku') drawGomokuModule();
-    else if(state.mode==='bubble') drawBubbleModule();
-    else if(state.mode==='plug') drawPlugModule();
-    else if(state.mode==='shoot') drawShootModule();
-    else if(state.mode==='movie_gf') drawMovieModule('girlfriend');
-    else if(state.mode==='movie_doc') drawMovieModule('meet_doctor');
-
-    drawJosef(); drawTopOverlayAndInventory();
-    if(state.ui.book.subState === 'gaming') drawSpiderGameWindow();
+    const chapter = getArtChapter();
+    drawBaseWorld(chapter);
+    if (chapter === 'spider') {
+        drawSpiderGameWindow();
+    } else {
+        if (state.mode === 'pole' || state.mode === 'band') drawJosef();
+        if(state.mode==='junkyard') drawJunkyardModule();
+        else if(state.mode==='pole') drawPoleModule();
+        else if(state.mode==='bird') drawBirdModule();
+        else if(state.mode==='fishing') drawFishingModule();
+        else if(state.mode==='fan_quiz') drawFanQuizModule();
+        else if(state.mode==='band') drawBandModule();
+        else if(state.mode==='gomoku') drawGomokuModule();
+        else if(state.mode==='bubble') drawBubbleModule();
+        else if(state.mode==='plug') drawPlugModule();
+        else if(state.mode==='shoot') drawShootModule();
+        else if(state.mode==='movie_gf') drawMovieModule('girlfriend');
+        else if(state.mode==='movie_doc') drawMovieModule('meet_doctor');
+        if (state.mode !== 'pole' && state.mode !== 'band') drawJosef();
+        drawTopOverlayAndInventory();
+    }
 
     if (state.mouse.x >= 0 && state.mouse.y >= 0) {
         ctx.save(); ctx.translate(state.mouse.x, state.mouse.y); ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
@@ -1227,26 +1502,43 @@ function canRunGame() {
     return embeddedGameActive && !document.hidden && state.mode !== 'menu';
 }
 
+function requestGameFrame() {
+    if (frameId === null && canRunGame()) frameId = requestAnimationFrame(globalLoop);
+}
+
+function needsContinuousFrames() {
+    if (state.ui.book.subState === 'gaming') return !state.spiderGame.over && !state.spiderGame.won;
+    return state.inventory.openY !== state.inventory.targetY ||
+        walkingChapters.has(state.mode) || state.mode === 'shoot' ||
+        (state.mode === 'fan_quiz' && (!state.fanQuiz.solved || state.fanQuiz.wrongTimer > 0));
+}
+
 function globalLoop(now) {
+    frameId = null;
+    if (!canRunGame()) return;
     frameTime += lastFrameTime === null ? frameDuration : Math.min(now - lastFrameTime, 100);
     lastFrameTime = now;
-    if (frameTime >= frameDuration - 0.2) {
+    const rendered = frameTime >= frameDuration - 0.2;
+    if (rendered) {
         do {
             updateEngine();
             frameTime -= frameDuration;
         } while (frameTime >= frameDuration);
         mainRenderLoop();
     }
-    frameId = requestAnimationFrame(globalLoop);
+    if (!rendered || needsContinuousFrames()) {
+        requestGameFrame();
+    } else {
+        lastFrameTime = null;
+        frameTime = 0;
+    }
 }
 
 function syncGameActivity() {
     document.body.classList.toggle('game-paused', !embeddedGameActive || document.hidden);
     if (canRunGame()) {
-        if (frameId === null) {
-            buildGraphicsPatterns();
-            frameId = requestAnimationFrame(globalLoop);
-        }
+        buildGraphicsPatterns();
+        requestGameFrame();
     } else {
         cancelAnimationFrame(frameId);
         frameId = null;
@@ -1270,8 +1562,63 @@ function containsPoint({ x, y, w, h }, px, py, padding = 0) {
     return px >= x - padding && px <= x + w + padding && py >= y - padding && py <= y + h + padding;
 }
 
+function placeGomokuPiece(row, col, piece) {
+    const game = state.gomoku;
+    const board = game.board;
+    board[row][col] = piece;
+    game.revision++;
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        let count = 1;
+        for (const sign of [-1, 1]) {
+            let r = row + dr * sign;
+            let c = col + dc * sign;
+            while (board[r]?.[c] === piece) {
+                count++;
+                r += dr * sign;
+                c += dc * sign;
+            }
+        }
+        if (count >= 5) {
+            game.winner = piece === 1 ? 'player' : 'opponent';
+            return;
+        }
+    }
+    if (game.revision === 144) game.winner = 'draw';
+}
+
+function playGomokuTurn(row, col) {
+    const game = state.gomoku;
+    if (!game.turn || game.winner || game.board[row]?.[col] !== 0) return;
+    placeGomokuPiece(row, col, 1);
+    playProceduralSound('thud');
+    if (game.winner) return;
+    game.turn = false;
+    setTimeout(() => {
+        let firstEmpty;
+        let nearby;
+        for (let r = 0; r < 12 && !nearby; r++) {
+            for (let c = 0; c < 12; c++) {
+                if (game.board[r][c] !== 0) continue;
+                firstEmpty ??= [r, c];
+                if (isWithin(r - row, c - col, 2.01)) {
+                    nearby = [r, c];
+                    break;
+                }
+            }
+        }
+        const [r, c] = nearby || firstEmpty;
+        placeGomokuPiece(r, c, 2);
+        game.turn = true;
+        if (state.mode === 'gomoku' && getArtChapter() === 'gomoku' && canRunGame()) {
+            playProceduralSound('thud', 0.8, 1.2);
+            requestGameFrame();
+        }
+    }, 300);
+}
+
 canvas.addEventListener('mousedown', (e) => {
     if (!canRunGame()) return;
+    requestGameFrame();
     initAudioContext();
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -1282,20 +1629,17 @@ canvas.addEventListener('mousedown', (e) => {
 
     if(state.ui.book.subState === 'gaming') {
         if(mx>600 && mx<712 && my>88 && my<125) {
-            state.ui.book.subState = 'closed';
-            const curBtn = document.getElementById(`btn-${state.mode}`);
-            if(curBtn) curBtn.classList.add('active');
-            const spBtn = document.getElementById('btn-spider');
-            if(spBtn) spBtn.classList.remove('active');
+            closeSpiderGame();
             return;
         }
-        if(state.spiderGame.over) {
-            if(mx>312 && mx<712 && my>88 && my<488) { state.spiderGame.level=1; state.spiderGame.spiders=[]; state.spiderGame.kills=0; state.spiderGame.over=false; }
+        if (mx < 312 || mx > 712 || my < 124 || my > 488) return;
+        if (state.spiderGame.over || state.spiderGame.won) {
+            resetSpiderGame();
             return;
         }
         const p = state.spiderGame.player;
         let ang = Math.atan2(my - p.y, mx - p.x);
-        state.spiderGame.bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9, ie: false });
+        state.spiderGame.bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9 });
         playProceduralSound('laser', 0.8, 1.2);
         return;
     }
@@ -1303,8 +1647,12 @@ canvas.addEventListener('mousedown', (e) => {
     if(state.mode.startsWith('movie')) { state.movie.chap = (state.movie.chap+1)%3; playProceduralSound('page'); return; }
 
     if(state.mode === 'pole' && state.poleScene.panelOpen) {
-        let c = Math.floor((mx-362)/100)+Math.floor((my-138)/100)*3, b = state.poleScene.grid.indexOf(8);
-        if([c-1,c+1,c-3,c+3].includes(b)){
+        const col = Math.floor((mx - 362) / 100);
+        const row = Math.floor((my - 138) / 100);
+        if (col < 0 || col > 2 || row < 0 || row > 2) return;
+        const c = col + row * 3;
+        const b = state.poleScene.grid.indexOf(8);
+        if (Math.abs(col - b % 3) + Math.abs(row - Math.floor(b / 3)) === 1) {
             state.poleScene.grid[b]=state.poleScene.grid[c]; state.poleScene.grid[c]=8; playProceduralSound('thud');
             if(state.poleScene.grid.slice(0,8).every((v,i)=>v===i)){ state.poleScene.solved=true; state.poleScene.panelOpen=false; state.poleScene.cat.shocked=true; updateBuzzLoop(false); playProceduralSound('shock'); }
         }
@@ -1312,27 +1660,26 @@ canvas.addEventListener('mousedown', (e) => {
     }
 
     if(state.mode === 'gomoku') {
-        let cs = 400/11; let c = Math.round((mx-332)/cs), r = Math.round((my-48)/cs);
-        if(r>=0&&r<12&&c>=0&&c<12&&state.gomoku.board[r][c]===0 && !state.gomoku.winner) {
-            state.gomoku.board[r][c]=1; playProceduralSound('thud');
-            setTimeout(() => {
-                let emptySpots = [];
-                for(let i=0;i<12;i++){ for(let j=0;j<12;j++){ if(state.gomoku.board[i][j]===0) emptySpots.push({r:i,c:j}); } }
-                if(emptySpots.length>0) {
-                    let pick = emptySpots.find(p=>Math.hypot(p.r-r, p.c-c)<=2) || emptySpots[0];
-                    state.gomoku.board[pick.r][pick.c] = 2; playProceduralSound('thud', 0.8, 1.2);
-                }
-            }, 300);
-        }
+        const { x, y, cell } = boardPosition;
+        playGomokuTurn(Math.round((my - y) / cell), Math.round((mx - x) / cell));
         return;
     }
 
     if(state.mode === 'fishing') {
-        if(mx>state.josef.x-40 && mx<state.josef.x+40 && state.fishing.state==='fishing') { state.fishing.state='reeling'; return; }
-        if(mx<state.josef.x && state.fishing.state==='idle') { state.fishing.state='casting'; state.fishing.castProgress=0; return; }
+        const fish = state.fishing;
+        if (Math.abs(mx - state.josef.x) < 40 && fish.state === 'fishing') { fish.state = 'reeling'; return; }
+        if (mx <= 450 && my >= 405 && fish.state === 'idle') {
+            fish.state = 'casting';
+            fish.castProgress = 0;
+            fish.castX = Math.max(24, mx);
+            state.josef.targetX = state.josef.x;
+            return;
+        }
+        if (fish.state !== 'idle' || mx < 500) return;
     }
 
     if(state.mode === 'fan_quiz') {
+        if (state.fanQuiz.solved) return;
         let px=460, py=70; let curQ = state.fanQuiz.questions[state.fanQuiz.currentIndex];
         for(let i=0; i<4; i++) {
             let bx=px+30+i*110, by=py+270;
@@ -1352,10 +1699,17 @@ canvas.addEventListener('mousedown', (e) => {
         return;
     }
 
+    if (state.mode === 'bubble' && my >= 336 && my <= 370) {
+        if (mx >= 398 && mx <= 501) triggerLoreMovie('girlfriend');
+        else if (mx >= 522 && mx <= 626) triggerLoreMovie('meet_doctor');
+        return;
+    }
+
     if(state.mode === 'plug') {
         let p = state.plug;
+        if (p.solved) return;
         p.nodes.forEach((n, idx) => {
-            if(Math.hypot(mx - n.x, my - n.y) < 22) {
+            if (isWithin(mx - n.x, my - n.y, 22)) {
                 playProceduralSound('thud');
                 if(p.selected === null) p.selected = idx;
                 else if(p.selected === idx) p.selected = null;
@@ -1369,9 +1723,16 @@ canvas.addEventListener('mousedown', (e) => {
         return;
     }
 
-    if(mx>950 && mx<990 && my>180 && my<360 && state.mode!=='menu') {
-        if(my<240) state.josef.mode='tall'; else if(my>310) state.josef.mode='short'; else state.josef.mode='normal';
-        playProceduralSound('hydraulic'); return;
+    if (state.mode === 'pole' && containsPoint({ x: 948, y: 187, w: 56, h: 34 }, mx, my)) {
+        state.josef.mode = 'tall';
+        playProceduralSound('hydraulic');
+        return;
+    }
+
+    if (mx > 950 && mx < 990 && my > 180 && my < 360 && walkingChapters.has(state.mode)) {
+        state.josef.mode = my < 240 ? 'tall' : my > 310 ? 'short' : 'normal';
+        playProceduralSound('hydraulic');
+        return;
     }
 
     if(state.mode==='junkyard') {
@@ -1403,7 +1764,7 @@ canvas.addEventListener('mousedown', (e) => {
         }
     }
 
-    if(state.mode==='pole' && mx>480&&mx<510&&my>250&&my<290){
+    if(state.mode==='pole' && !state.poleScene.solved && mx>=484&&mx<=516&&my>=250&&my<=290){
         if(state.josef.mode==='tall') { state.poleScene.panelOpen=true; playProceduralSound('thud'); }
         else playProceduralSound('buzz');
         return;
@@ -1423,21 +1784,27 @@ canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
     state.mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
     state.mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    requestGameFrame();
 });
 
 canvas.addEventListener('mouseleave', () => {
     state.mouse.x = -1;
     state.mouse.y = -1;
+    requestGameFrame();
 });
 
 window.addEventListener('keydown', (e) => {
     if (!canRunGame()) return;
-    if (e.key === 'Escape' && state.ui.book.subState === 'gaming') {
-        state.ui.book.subState = 'closed';
-        const curBtn = document.getElementById(`btn-${state.mode}`);
-        if (curBtn) curBtn.classList.add('active');
-        const spBtn = document.getElementById('btn-spider');
-        if (spBtn) spBtn.classList.remove('active');
+    if (state.ui.book.subState === 'gaming') {
+        if (e.key === 'Escape') { closeSpiderGame(); return; }
+        if (state.spiderGame.over || state.spiderGame.won) return;
+        const p = state.spiderGame.player;
+        if (e.key === 'ArrowLeft' || e.key === 'a') p.x = Math.max(325, p.x - 6);
+        else if (e.key === 'ArrowRight' || e.key === 'd') p.x = Math.min(700, p.x + 6);
+        else if (e.key === 'ArrowUp' || e.key === 'w') p.y = Math.max(136, p.y - 6);
+        else if (e.key === 'ArrowDown' || e.key === 's') p.y = Math.min(475, p.y + 6);
+        else return;
+        e.preventDefault();
         return;
     }
     if (state.mode === 'shoot') {
@@ -1446,13 +1813,7 @@ window.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight' || e.key === 'd') s.px = Math.min(s.mx + s.mw - 20, s.px + spd);
         if (e.key === 'ArrowUp' || e.key === 'w') s.py = Math.max(s.my + 4, s.py - spd);
         if (e.key === 'ArrowDown' || e.key === 's') s.py = Math.min(s.my + s.mh - 20, s.py + spd);
-    }
-    if (state.ui.book.subState === 'gaming') {
-        const p = state.spiderGame.player; const spd = 6;
-        if (e.key === 'ArrowLeft' || e.key === 'a') p.x = Math.max(325, p.x - spd);
-        if (e.key === 'ArrowRight' || e.key === 'd') p.x = Math.min(700, p.x + spd);
-        if (e.key === 'ArrowUp' || e.key === 'w') p.y = Math.max(100, p.y - spd);
-        if (e.key === 'ArrowDown' || e.key === 's') p.y = Math.min(470, p.y + spd);
+        if (e.key.startsWith('Arrow')) e.preventDefault();
     }
 });
 
@@ -1465,7 +1826,10 @@ function showCurrentScreen() {
     const inYard = state.mode === 'junkyard';
     gameScreen.classList.toggle('yard', inYard);
     if (inYard) loadYardArt();
-    else ship.classList.remove('fly-in');
+    else {
+        ship.classList.remove('fly-in');
+        loadChapterArt(getArtChapter());
+    }
     syncGameActivity();
 }
 
@@ -1476,6 +1840,9 @@ ship.addEventListener('animationend', (event) => {
 function changeEngineMode(m) {
     state.ui.book.subState = 'closed';
     state.mode = m;
+    if (m === 'fishing' && state.josef.x < 500) {
+        state.josef.x = state.josef.targetX = 570;
+    }
     document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
     const curBtn = document.getElementById(`btn-${m}`);
     if (curBtn) curBtn.classList.add('active');
@@ -1557,14 +1924,29 @@ function triggerLoreMovie(type) {
     changeEngineMode(type === 'girlfriend' ? 'movie_gf' : 'movie_doc');
 }
 
+function resetSpiderGame() {
+    const s = state.spiderGame;
+    Object.assign(s, { level: 1, spawnT: 0, kills: 0, over: false, won: false });
+    s.player.x = 512;
+    s.player.y = 288;
+    s.spiders.length = 0;
+    s.bullets.length = 0;
+}
+
+function closeSpiderGame() {
+    state.ui.book.subState = 'closed';
+    document.getElementById(`btn-${state.mode}`)?.classList.add('active');
+    document.getElementById('btn-spider')?.classList.remove('active');
+    loadChapterArt(getArtChapter());
+    requestGameFrame();
+}
+
 function triggerSpiderGame() {
     if (state.mode === 'menu') changeEngineMode('junkyard');
     state.ui.book.subState = 'gaming';
-    state.spiderGame.level = 1;
-    state.spiderGame.spiders = [];
-    state.spiderGame.bullets = [];
-    state.spiderGame.kills = 0;
-    state.spiderGame.over = false;
+    resetSpiderGame();
+    loadChapterArt('spider');
+    requestGameFrame();
     document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
     const curBtn = document.getElementById('btn-spider');
     if (curBtn) curBtn.classList.add('active');
