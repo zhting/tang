@@ -3,17 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Machinarium - 首页动态复刻</title>
-    <!-- 引入接近原版细长手写风格的谷歌字体与本地离线字体回退 -->
-    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&display=swap" rel="stylesheet">
+    <title>机械迷城 · 雾港</title>
     <style>
-        @font-face {
-            font-family: 'Amatic SC';
-            src: url('assets/mode9/AmaticSC-Bold.ttf') format('truetype');
-            font-weight: 700;
-            font-style: normal;
-        }
-
         * {
             margin: 0;
             padding: 0;
@@ -27,7 +18,7 @@
             height: 100%;
             overflow: hidden;
             background-color: #120e0a;
-            font-family: 'Amatic SC', 'Microsoft YaHei', sans-serif;
+            font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
             color: #8e7960;
         }
 
@@ -59,9 +50,21 @@
 
         /* ================= 1. 首页场景 ================= */
         #home-screen {
-            background: url('bg-main.jpg') no-repeat center center / cover,
-                        linear-gradient(180deg, #b8a37e 0%, #9c825c 55%, #4a3828 100%);
+            background: linear-gradient(100deg, #101b1ce8, #101b1c90 38%, transparent 72%),
+                        url('assets/mode9/pump-harbor.webp') no-repeat center / cover #162426;
             z-index: 10;
+        }
+
+        @media (max-width: 800px) and (max-resolution: 1.5dppx), (max-width: 540px) {
+            #home-screen {
+                background: linear-gradient(100deg, #101b1ce8, #101b1c90 45%, transparent),
+                            url('assets/mode9/pump-harbor-small.webp') no-repeat 56% center / cover #162426;
+            }
+        }
+
+        .screen:not(.active) :is(.robot-flyer, .propeller, .garbage-ship, .garbage-ship *),
+        body.game-paused :is(.robot-flyer, .propeller, .garbage-ship, .garbage-ship *) {
+            animation-play-state: paused;
         }
 
         .flyer-layer {
@@ -95,14 +98,14 @@
             top: 18%;
             width: 58px;
             opacity: 0.85;
-            animation: flyAcross1 28s linear infinite, bobbing 2.4s ease-in-out infinite;
+            animation: flyAcross1 28s linear infinite;
         }
 
         .flyer-2 {
             top: 26%;
             width: 42px;
             opacity: 0.68;
-            animation: flyAcross2 36s linear infinite 4s, bobbing 3.1s ease-in-out infinite 0.8s;
+            animation: flyAcross2 36s linear infinite 4s;
         }
 
         .flyer-3 {
@@ -111,7 +114,7 @@
             opacity: 0.5;
             left: auto;
             right: -100px;
-            animation: flyAcrossReverse 44s linear infinite 2s, bobbing 2.8s ease-in-out infinite 1.5s;
+            animation: flyAcrossReverse 44s linear infinite 2s;
         }
 
         @keyframes flyAcross1 {
@@ -132,11 +135,6 @@
             100% { transform: translateX(-115vw) translateY(-8px) scaleX(-1); }
         }
 
-        @keyframes bobbing {
-            0%, 100% { margin-top: 0px; }
-            50% { margin-top: -7px; }
-        }
-
         .ui-menu {
             position: absolute;
             top: 18%;
@@ -145,13 +143,13 @@
         }
 
         .game-title {
-            font-size: 5.2rem;
+            font-size: clamp(2.8rem, 9vw, 6rem);
             font-weight: 700;
-            color: #2b2118;
+            color: #f1e4c9;
             letter-spacing: 3px;
             line-height: 1;
             margin-bottom: 24px;
-            text-shadow: 1px 1px 0px rgba(255, 240, 210, 0.35);
+            text-shadow: 0 3px 22px #0a1518;
         }
 
         .menu-options {
@@ -163,20 +161,20 @@
 
         .btn-start {
             display: inline-block;
-            background: transparent;
-            border: none;
-            font-family: 'Amatic SC', 'Microsoft YaHei', sans-serif;
-            font-size: 3.2rem;
+            background: #192b30e8;
+            border: 1px solid #cc9c62;
+            font-family: inherit;
+            font-size: clamp(1rem, 4vw, 1.5rem);
             font-weight: 700;
-            color: #36291e;
+            color: #fae7c1;
             cursor: pointer;
             letter-spacing: 3px;
-            padding: 4px 14px;
+            padding: 10px 18px;
             text-decoration: none;
             transition: color 0.2s ease, transform 0.2s ease, text-shadow 0.2s ease;
         }
 
-        .btn-start:hover {
+        .btn-start:hover, .btn-start:focus-visible {
             color: #f7eedc;
             text-shadow: 0 0 10px rgba(43, 33, 24, 0.95), 0 0 18px rgba(230, 207, 163, 0.55);
             transform: translateX(8px);
@@ -188,47 +186,13 @@
 
         /* ================= 2. 第一关：废土灯塔与垃圾山开场画面 ================= */
         #game-screen {
-            background: url('level1-bg.jpg') no-repeat center center / cover,
-                        linear-gradient(180deg, #b8a47e 0%, #a38c65 42%, #755e43 68%, #36291c 100%);
+            background: radial-gradient(ellipse at 50% 40%, #393327, #141810 85%);
             z-index: 5;
         }
 
-        .scenery-layer {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 1;
-        }
-
-        .dust-particles {
-            position: absolute;
-            inset: 0;
-            background-image: 
-                radial-gradient(circle, rgba(255, 242, 210, 0.35) 1px, transparent 1.5px),
-                radial-gradient(circle, rgba(255, 230, 180, 0.25) 1.5px, transparent 2px);
-            background-size: 130px 130px, 210px 210px;
-            background-position: 0 0, 40px 60px;
-            animation: dustFloat 18s linear infinite;
-            pointer-events: none;
-            z-index: 8;
-        }
-
-        @keyframes dustFloat {
-            0% { transform: translateY(0) translateX(0); }
-            50% { transform: translateY(-15px) translateX(12px); }
-            100% { transform: translateY(0) translateX(0); }
-        }
-
-        .lighthouse-beacon {
-            transform-origin: 185px 272px;
-            animation: beaconGlow 2.8s ease-in-out infinite;
-        }
-
-        @keyframes beaconGlow {
-            0%, 100% { opacity: 0.2; transform: scale(0.85); }
-            50% { opacity: 0.95; transform: scale(1.35); }
+        #game-screen.active.yard {
+            background: linear-gradient(#111b20cc, #10191ad9),
+                        url('assets/mode9/canal-yard.webp') no-repeat center / cover #172327;
         }
 
         .garbage-ship {
@@ -240,19 +204,16 @@
             pointer-events: none;
             transform-origin: center center;
             opacity: 0;
-            will-change: transform, left, top, opacity, filter;
+            visibility: hidden;
         }
 
         .garbage-ship.fly-in {
+            visibility: visible;
             animation: shipApproach 6.8s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
         }
 
-        .garbage-ship.hovering {
-            opacity: 1;
-            left: 56%;
-            top: 19%;
-            filter: drop-shadow(0 18px 14px rgba(20, 14, 9, 0.35));
-            animation: shipIdleHover 3s ease-in-out infinite;
+        .garbage-ship:not(.fly-in) * {
+            animation-play-state: paused;
         }
 
         @keyframes shipApproach {
@@ -297,11 +258,6 @@
                 opacity: 1;
                 filter: drop-shadow(0 18px 14px rgba(20, 14, 9, 0.35));
             }
-        }
-
-        @keyframes shipIdleHover {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-8px) rotate(-1.4deg); }
         }
 
         .ship-main-rotor {
@@ -357,8 +313,8 @@
             border: 2px solid #7c654b;
             border-radius: 6px;
             color: #dfd0b8;
-            font-family: 'Amatic SC', 'Microsoft YaHei', sans-serif;
-            font-size: 1.55rem;
+            font-family: inherit;
+            font-size: clamp(1rem, 3.7vw, 1.25rem);
             font-weight: 700;
             letter-spacing: 2px;
             padding: 6px 20px;
@@ -385,7 +341,6 @@
             left: 50%;
             transform: translateX(-50%);
             color: rgba(235, 218, 188, 0.88);
-            font-family: 'Amatic SC', 'Microsoft YaHei', sans-serif;
             font-size: 1.55rem;
             font-weight: 700;
             letter-spacing: 2px;
@@ -400,6 +355,10 @@
             white-space: nowrap;
         }
 
+        .stage-status:empty {
+            display: none;
+        }
+
         /* 游戏运行舞台容器 */
         .game-layout {
             position: absolute;
@@ -408,10 +367,11 @@
             height: 100%;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: safe center;
             align-items: center;
             z-index: 20;
             overflow-y: auto;
+            padding: 76px 8px 26px;
         }
 
         #game-container {
@@ -419,13 +379,12 @@
             box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
             border: 5px solid #261a11;
             background: rgba(15, 10, 6, 0.85);
-            max-width: 100%;
+            width: min(100%, 1034px);
         }
 
         canvas {
             display: block;
-            filter: contrast(1.24) brightness(0.77) saturate(0.65) sepia(0.24);
-            max-width: 100%;
+            width: 100%;
             height: auto;
         }
 
@@ -457,6 +416,17 @@
             background: #3d2b1c;
             color: #fae0c2;
             border-color: #c48c4d;
+        }
+
+        @media (max-height: 740px) and (min-width: 650px) {
+            #game-container {
+                width: min(100%, calc((100vh - 200px) * 1.7778));
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .flyer-layer, .garbage-ship { display: none; }
+            .screen { transition: none; }
         }
     </style>
 </head>
@@ -506,39 +476,22 @@
       </svg>
     </div>
 
-    <!-- 左侧原版手写菜单 -->
     <div class="ui-menu">
-      <h1 class="game-title">Machinarium</h1>
+      <h1 class="game-title">机械迷城</h1>
       <div class="menu-options">
         <button id="btn-start" class="btn-start">开始游戏</button>
       </div>
     </div>
   </div>
   <!-- ==================== 2. 第一关：废土灯塔与垃圾山开场画面 ==================== -->
-  <div id="game-screen" class="screen">
-    <!-- 电影暗角与浮尘颗粒 -->
+  <div id="game-screen" class="screen" inert>
     <div class="vignette-overlay"></div>
-    <div class="dust-particles"></div>
 
     <!-- 右上角返回菜单 / 重新开始按钮 -->
     <div class="game-top-bar">
       <button id="btn-restart" class="btn-restart">重新开始</button>
       <button class="btn-restart" onclick="restartToHome()" style="margin-left: 10px;">首页菜单</button>
     </div>
-
-    <!-- 废土灯塔与垃圾山背景风景层 -->
-    <svg class="scenery-layer" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-      <path d="M100,580 Q160,420 200,340 L230,340 Q260,430 340,620 Z" fill="#3b2d1f" opacity="0.65"/>
-      <rect x="175" y="270" width="20" height="70" fill="#261c13"/>
-      <polygon points="168,270 202,270 185,250" fill="#1b130c"/>
-      <circle class="lighthouse-beacon" cx="185" cy="272" r="14" fill="#ffdd77" filter="drop-shadow(0 0 12px #ffbb33)"/>
-      <path d="M0,640 Q240,590 520,680 T1100,690 T1600,660 Q1800,670 1920,720 L1920,1080 L0,1080 Z" fill="#4d3b28"/>
-      <path d="M0,740 Q380,680 780,770 T1480,750 Q1740,780 1920,830 L1920,1080 L0,1080 Z" fill="#38291a"/>
-      <path d="M0,840 Q460,780 920,850 T1680,840 Q1840,860 1920,910 L1920,1080 L0,1080 Z" fill="#241a10"/>
-      <rect x="360" y="730" width="18" height="90" fill="#1a120b" transform="rotate(-12 360 730)"/>
-      <rect x="620" y="760" width="24" height="110" fill="#17100a" transform="rotate(8 620 760)"/>
-      <rect x="1240" y="740" width="20" height="95" fill="#18110a" transform="rotate(-6 1240 740)"/>
-    </svg>
 
     <!-- 垃圾运输飞行器（精细手绘SVG + 曲线飞行 + 烟雾尾迹） -->
     <div class="garbage-ship" id="garbage-ship">
@@ -603,7 +556,11 @@
 
 <script>
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
+const homeScreen = document.getElementById('home-screen');
+const gameScreen = document.getElementById('game-screen');
+const ship = document.getElementById('garbage-ship');
+const frameDuration = 1000 / 60;
 
 // ==========================================
 // 🔊 WEB AUDIO API 纯代码级多轨工业声场合成器
@@ -615,13 +572,19 @@ let melodyInterval = null;
 let melodyStep = 0;
 let embeddedGameActive = true;
 let frameId = null;
-let resumeAudio = false;
-let resumeMelody = false;
+let lastFrameTime = null;
+let frameTime = 0;
 
 function initAudioContext() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!canRunGame() || navigator.userActivation?.hasBeenActive === false) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
     try {
-        if (!windNode && audioCtx) {
+        if (!audioCtx) {
+            audioCtx = new Audio();
+            audioCtx.addEventListener('statechange', syncGameAudio);
+        }
+        if (!windNode) {
             let bufSize = 2 * audioCtx.sampleRate, buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate), out = buf.getChannelData(0);
             let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
             for (let i = 0; i < bufSize; i++) {
@@ -636,10 +599,11 @@ function initAudioContext() {
             src.connect(lp); lp.connect(gn); gn.connect(audioCtx.destination); src.start(); windNode = src;
         }
     } catch(e) {}
+    syncGameAudio();
 }
 
 function playProceduralSound(type, vol=1.0, pitch=1.0) {
-    if (!embeddedGameActive || !audioCtx) return;
+    if (audioCtx?.state !== 'running') return;
     try {
         let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
         if (type === 'thud') {
@@ -703,10 +667,9 @@ function updateBuzzLoop(enable) {
 }
 
 function startSignatureMelody() {
-    if (!embeddedGameActive || melodyInterval !== null) return;
+    if (!canRunGame() || audioCtx?.state !== 'running' || melodyInterval !== null) return;
     const riff = [523.25, 587.33, 659.25, 523.25, 659.25, 587.33, 392.00, 440.00];
     melodyInterval = setInterval(() => {
-        if(state.mode === 'menu') return;
         const note = riff[melodyStep % riff.length];
         if (melodyStep % 4 === 0) playProceduralSound('sax', 1.4, note);
         else if (melodyStep % 4 === 1 || melodyStep % 4 === 2) playProceduralSound('sax', 0.8, note * 1.2);
@@ -715,19 +678,72 @@ function startSignatureMelody() {
     }, 380);
 }
 
+function syncGameAudio() {
+    if (!audioCtx) return;
+    if (canRunGame()) {
+        updateBuzzLoop(state.mode === 'pole' && !state.poleScene.solved);
+        if (audioCtx.state === 'running') startSignatureMelody();
+        else audioCtx.resume().then(startSignatureMelody).catch(() => {});
+    } else {
+        clearInterval(melodyInterval);
+        melodyInterval = null;
+        updateBuzzLoop(false);
+        if (audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+    }
+}
+
 // ==========================================
-// 🎨 1:1 离线像素级美术贴图生成器与手抖描边
+// 素材载入与离线纹理
 // ==========================================
-const tex = { paper: null, rust: null };
+const tex = { paper: null, floor: null, rust: null };
+const yardArt = { background: null, props: null };
+const yardSprites = {
+    bathtub: [0, 0, 256, 148],
+    wire: [0, 150, 90, 52],
+    magnet: [92, 150, 58, 64],
+    drum: [258, 0, 78, 110]
+};
+
+function loadYardArt() {
+    if (yardArt.background) return;
+    yardArt.background = new Image();
+    yardArt.props = new Image();
+    yardArt.background.src = 'assets/mode9/canal-yard.webp';
+    yardArt.props.src = 'assets/mode9/canal-props.webp?v=2';
+}
+
+function drawYardSprite(name, { x, y, w, h }) {
+    const props = yardArt.props;
+    if (!props?.naturalWidth) return false;
+    ctx.drawImage(props, ...yardSprites[name], x, y, w, h);
+    return true;
+}
+
 function buildGraphicsPatterns() {
+    if (tex.paper) return;
     let pCanvas = document.createElement('canvas'); pCanvas.width = 256; pCanvas.height = 256;
     let pCtx = pCanvas.getContext('2d'); pCtx.fillStyle = '#21160e'; pCtx.fillRect(0,0,256,256);
-    for(let i=0; i<20000; i++) {
+    for(let i=0; i<4000; i++) {
         pCtx.fillStyle = `rgba(0,0,0,${Math.random()*0.09})`;
         if(Math.random()<0.5) pCtx.fillRect(Math.random()*256, Math.random()*256, Math.random()*3+1, 1);
         else pCtx.fillRect(Math.random()*256, Math.random()*256, 1, Math.random()*3+1);
     }
-    tex.paper = ctx.createPattern(pCanvas, 'repeat');
+    tex.paper = document.createElement('canvas');
+    tex.paper.width = canvas.width;
+    tex.paper.height = canvas.height;
+    const paperCtx = tex.paper.getContext('2d', { alpha: false });
+    paperCtx.fillStyle = paperCtx.createPattern(pCanvas, 'repeat');
+    paperCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+    tex.floor = document.createElement('canvas');
+    tex.floor.width = canvas.width;
+    tex.floor.height = canvas.height;
+    const floorCtx = tex.floor.getContext('2d', { alpha: false });
+    floorCtx.drawImage(tex.paper, 0, 0);
+    floorCtx.fillStyle = '#110b07';
+    floorCtx.fillRect(0, 480, canvas.width, 96);
+    floorCtx.fillStyle = '#24170e';
+    floorCtx.fillRect(0, 478, canvas.width, 4);
 
     let rCanvas = document.createElement('canvas'); rCanvas.width = 128; rCanvas.height = 128;
     let rCtx = rCanvas.getContext('2d'); rCtx.fillStyle = '#7a654d'; rCtx.fillRect(0,0,128,128);
@@ -737,6 +753,17 @@ function buildGraphicsPatterns() {
         rCtx.fillStyle = g; rCtx.beginPath(); rCtx.arc(x,y,r,0,Math.PI*2); rCtx.fill();
     }
     tex.rust = ctx.createPattern(rCanvas, 'repeat');
+}
+
+function createJunkyard() {
+    return {
+        bathtub: { x: 130, y: 405, w: 122, h: 71, searched: false },
+        torso: { x: 171, y: 402, w: 38, h: 32, collected: false },
+        wire: { x: 550, y: 452, w: 45, h: 26, collected: false },
+        magnet: { x: 800, y: 446, w: 29, h: 32, collected: false, visible: false },
+        pole: { x: 60, y: 250, w: 20, h: 200, bent: false },
+        drum: { x: 720, y: 422, w: 39, h: 55, vx: 0, rot: 0, wobble: 0 }
+    };
 }
 
 function drawHandDrawnShape(pts, close=false) {
@@ -755,21 +782,12 @@ const state = {
     mode: 'menu',
     inventory: { openY: -62, targetY: -62, items: [], selected: null },
     ui: { bulb: { x: 920, y: 15, r: 18, active: false, timer: 0 }, book: { x: 965, y: 12, w: 34, h: 28, subState: 'closed' } },
-    flies: [
-        { x: 310, y: 150, homeX: 310, homeY: 150, vx: 0, vy: 0, state: 'idle', energy: 0, t: 0 },
-        { x: 512, y: 340, homeX: 512, homeY: 340, vx: 0, vy: 0, state: 'idle', energy: 0, t: 10 },
-        { x: 670, y: 450, homeX: 670, homeY: 450, vx: 0, vy: 0, state: 'idle', energy: 0, t: 20 }
-    ],
     josef: {
         x: 200, y: 445, targetX: 200, height: 80, baseHeight: 80, mode: 'normal', speed: 2.3, stepCount: 0,
         isAssembled: false, isSwinging: false, swingP: 0, isDone: false, isShocked: false, shockT: 0,
         headVy: 0, headOffsetY: 0, antennaAngle: 0, antennaAv: 0, idleTimer: 0, idleState: 'none', idleProgress: 0
     },
-    junkyard: {
-        bathtub: { x: 130, y: 400, w: 100, h: 50, searched: false }, torso: { x: 160, y: 425, w: 30, h: 25, collected: false },
-        wire: { x: 550, y: 440, w: 35, h: 30, collected: false }, magnet: { x: 800, y: 440, w: 25, h: 25, collected: false, visible: false },
-        pole: { x: 60, y: 250, w: 20, h: 200, bent: false }, drum: { x: 720, y: 445, w: 36, h: 50, vx: 0, rot: 0, wobble: 0 }
-    },
+    junkyard: createJunkyard(),
     poleScene: { panelOpen: false, grid: [1, 0, 2, 3, 5, 4, 6, 7, 8], solved: false, cat: { y: 100, fallY: 100, shocked: false, dead: false } },
     birdScene: { bird: { x: 740, y: 90, status: 'idle', tBlock: null, p: 0 }, blocks: [ {x:630, y:300, w:32, h:32, lit:false, fall:false, vy:0}, {x:720, y:300, w:32, h:32, lit:false, fall:false, vy:0} ] },
     fishing: { state: 'idle', castProgress: 0, hookX: 200, hookY: 450, rodAngle: -Math.PI/4, targetAngle: -Math.PI/4, ripples: [], caughtItem: false },
@@ -794,18 +812,19 @@ const state = {
     shoot: { px: 420, py: 420, mx: 362, my: 100, mw: 300, mh: 350, key: false, flies: [] },
     spiderGame: { level: 1, player: { x: 512, y: 288, r: 12, speed: 4.5 }, bullets: [], spiders: [], spawnT: 0, required: 10, kills: 0, over: false },
     movie: { mode: 'none', timer: 0, chap: 0 },
-    mouse: { x: 0, y: 0, hover: null }
+    mouse: { x: -1, y: -1, hover: null }
 };
 
 // ==========================================
 // 🎨 画布主渲染与动画绘制核心
 // ==========================================
 function drawBaseWorld() {
-    ctx.fillStyle = tex.paper; ctx.fillRect(0,0,canvas.width,canvas.height);
-    if(state.mode !== 'menu' && state.mode !== 'shoot' && state.mode !== 'plug' && !state.mode.startsWith('movie')) {
-        ctx.fillStyle = '#110b07'; ctx.fillRect(0,480,canvas.width,96);
-        ctx.strokeStyle = '#24170e'; ctx.lineWidth = 4; drawHandDrawnShape([{x:0,y:480}, {x:1024,y:480}]);
-    }
+    const { mode } = state;
+    const hasFloor = mode !== 'shoot' && mode !== 'plug' && !mode.startsWith('movie');
+    const background = mode === 'junkyard' && yardArt.background?.naturalWidth
+        ? yardArt.background
+        : hasFloor ? tex.floor : tex.paper;
+    ctx.drawImage(background, 0, 0);
 }
 
 function drawJosef() {
@@ -817,8 +836,6 @@ function drawJosef() {
         ctx.translate(0,160); ctx.fillStyle = '#8c775e'; ctx.fillRect(-15,-40,30,40); ctx.translate(0,-55); drawJosefHead(); ctx.restore(); return;
     }
     if (state.mode === 'junkyard' && !state.josef.isAssembled) { ctx.save(); ctx.translate(320, 465); drawJosefHead(); ctx.restore(); return; }
-    let th = state.josef.baseHeight; if(state.josef.mode==='tall') th = 135; if(state.josef.mode==='short') th = 46;
-    let oldH = state.josef.height || 80; state.josef.height += (th - oldH) * 0.15;
     ctx.save(); ctx.translate(state.josef.x, state.josef.y);
     let lean = (state.mode==='fishing' && state.fishing.state==='casting') ? Math.sin(state.fishing.castProgress*Math.PI)*0.14 : 0; ctx.rotate(lean);
     let swing = (state.josef.x !== state.josef.targetX) ? Math.sin(Date.now()*0.016)*13 : 0;
@@ -848,32 +865,49 @@ function drawJosefHead() {
     }
 }
 
-function drawMenuModule() {
-    ctx.fillStyle = '#b39674'; ctx.font = 'bold 52px Courier New'; ctx.fillText("MACHINARIUM", 315, 160);
-    ctx.strokeStyle = '#423324'; ctx.lineWidth = 2.5; drawHandDrawnShape([{x:300,y:185},{x:730,y:185}]);
-    ctx.fillStyle = '#261b12'; ctx.strokeStyle = '#4a3625'; ctx.fillRect(387,310,250,42); ctx.strokeRect(387,310,250,42);
-    ctx.fillStyle = '#8a7761'; ctx.font = 'bold 16px sans-serif'; ctx.fillText("开始游戏", 475, 336);
-
-    state.flies.forEach(fly => {
-        ctx.save(); ctx.translate(fly.x, fly.y);
-        let flap = fly.state==='flying'?Math.sin(Date.now()*0.14)*12:Math.sin(Date.now()*0.005+fly.t)*2;
-        ctx.fillStyle='#21150e'; ctx.beginPath(); ctx.ellipse(0,0,5,3,0,0,Math.PI*2); ctx.fill();
-        ctx.fillStyle='rgba(217,186,147,0.4)'; ctx.strokeStyle='rgba(40,28,17,0.7)';
-        ctx.save(); ctx.rotate(-Math.PI/4 - flap*0.04); ctx.beginPath(); ctx.ellipse(-6,-4,7,2.5,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
-        ctx.save(); ctx.rotate(Math.PI/4 + flap*0.04); ctx.beginPath(); ctx.ellipse(6,-4,7,2.5,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
-        ctx.restore();
-    });
-}
-
 function drawJunkyardModule() {
-    let j = state.junkyard; ctx.strokeStyle = '#423322'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(j.pole.x, 480);
+    const j = state.junkyard;
+    ctx.strokeStyle = '#8c785d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(j.pole.x, 480);
     if(j.pole.bent) { ctx.lineTo(j.pole.x, j.pole.y+40); ctx.arc(j.pole.x+15, j.pole.y+40, 15, Math.PI, Math.PI*0.5, true); } else { ctx.lineTo(j.pole.x, j.pole.y); } ctx.stroke();
-    if(!j.bathtub.searched) { ctx.fillStyle = '#423629'; ctx.strokeStyle = '#1c140e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(j.bathtub.x+50, j.bathtub.y+25, 50, 25, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
-    if(j.bathtub.searched && !j.torso.collected) { ctx.fillStyle = '#7a6753'; ctx.fillRect(j.torso.x, j.torso.y, j.torso.w, j.torso.h); }
-    if(j.magnet.visible && !j.magnet.collected) { ctx.fillStyle = '#8f2917'; ctx.fillRect(j.magnet.x, j.magnet.y, j.magnet.w, j.magnet.h); ctx.fillStyle='#d1d1d1'; ctx.fillRect(j.magnet.x+14, j.magnet.y, 11, j.magnet.h); }
-    if(!j.wire.collected) { ctx.strokeStyle = '#5e4e3d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.wire.x+15, j.wire.y+15, 13, 0, Math.PI*2); ctx.stroke(); }
-    let d = j.drum; ctx.save(); ctx.translate(d.x+18, d.y+50); if(d.wobble!==0) ctx.rotate(Math.sin(d.wobble*0.6)*0.15); else ctx.rotate(d.rot);
-    ctx.fillStyle = tex.rust; ctx.strokeStyle = '#1a100a'; ctx.lineWidth = 3; ctx.fillRect(-18,-50,36,50); ctx.strokeRect(-18,-50,36,50); ctx.restore();
+
+    const tub = j.bathtub;
+    if (!drawYardSprite('bathtub', tub)) {
+        ctx.fillStyle = '#7c5736';
+        ctx.beginPath();
+        ctx.ellipse(tub.x + tub.w / 2, tub.y + tub.h / 2, tub.w / 2, tub.h / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    if (tub.searched && !j.torso.collected) {
+        const { x, y, w, h } = j.torso;
+        ctx.fillStyle = tex.rust;
+        ctx.strokeStyle = '#e2bd79';
+        ctx.lineWidth = 2;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+    }
+    if (!j.wire.collected && !drawYardSprite('wire', j.wire)) {
+        const { x, y, w, h } = j.wire;
+        ctx.strokeStyle = '#bc634d';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    if (j.magnet.visible && !j.magnet.collected && !drawYardSprite('magnet', j.magnet)) {
+        const { x, y, w, h } = j.magnet;
+        ctx.fillStyle = '#4d84b4';
+        ctx.fillRect(x, y, w, h);
+    }
+
+    const { x, y, w, h, rot, wobble } = j.drum;
+    ctx.save();
+    ctx.translate(x + w / 2, y + h);
+    ctx.rotate(rot + Math.sin(wobble * 0.6) * wobble * 0.005);
+    if (!drawYardSprite('drum', { x: -w / 2, y: -h, w, h })) {
+        ctx.fillStyle = tex.rust;
+        ctx.fillRect(-w / 2, -h, w, h);
+    }
+    ctx.restore();
 }
 
 function drawPoleModule() {
@@ -903,10 +937,6 @@ function drawBirdModule() {
 function drawFishingModule() {
     ctx.fillStyle = '#0f140e'; ctx.fillRect(0, 440, 450, 136); ctx.strokeStyle = '#222d1f'; ctx.lineWidth = 4; drawHandDrawnShape([{x:0, y:440}, {x:450, y:440}]);
     let f = state.fishing;
-    if(f.state==='idle') f.targetAngle=-Math.PI/4;
-    else if(f.state==='casting') f.targetAngle=-Math.PI/1.1+(f.castProgress*Math.PI*0.8);
-    else f.targetAngle=-Math.PI/12;
-    f.rodAngle += (f.targetAngle-f.rodAngle)*0.15;
     ctx.save(); ctx.translate(state.josef.x + 12, state.josef.y - 40); ctx.rotate(f.rodAngle); ctx.strokeStyle='#cf9b46'; ctx.lineWidth=3.5; drawHandDrawnShape([{x:0,y:0},{x:110,y:0}]);
     let tipX = state.josef.x+12+(Math.cos(f.rodAngle)*110); let tipY = state.josef.y-40+(Math.sin(f.rodAngle)*110); ctx.restore();
     if(f.state!=='idle') {
@@ -917,12 +947,12 @@ function drawFishingModule() {
     if (f.state === 'reeling' || f.caughtItem) {
         ctx.fillStyle = '#c49a45'; ctx.font = '16px sans-serif'; ctx.fillText('⚙️', f.hookX - 8, f.hookY + 16);
     }
-    if (f.ripples) {
-        f.ripples.forEach((rp, idx) => {
-            ctx.strokeStyle = `rgba(180, 210, 170, ${1 - rp.r / 30})`;
-            ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
-            rp.r += 0.6; if(rp.r > 30) f.ripples.splice(idx, 1);
-        });
+    for (const ripple of f.ripples) {
+        ctx.strokeStyle = `rgba(180, 210, 170, ${1 - ripple.r / 30})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(ripple.x, ripple.y, ripple.r, ripple.r * 0.35, 0, 0, Math.PI * 2);
+        ctx.stroke();
     }
     ctx.fillStyle = '#8e7960'; ctx.font = '12px monospace';
     ctx.fillText("🎣 点击水池区域抛竿 / 点击约瑟夫收杆 (后摇阻尼物理)", 480, 470);
@@ -1067,11 +1097,11 @@ function drawSpiderGameWindow() {
 }
 
 function drawTopOverlayAndInventory() {
-    if (state.mode === 'menu') return;
-    state.inventory.openY += (state.inventory.targetY - state.inventory.openY) * 0.16;
-    ctx.save(); ctx.translate(0, state.inventory.openY);
-    ctx.fillStyle = '#261c13'; ctx.strokeStyle = '#3d2e20'; ctx.lineWidth = 4; ctx.fillRect(200,0,624,60); ctx.strokeRect(200,0,624,60);
-    ctx.restore();
+    if (state.inventory.openY > -62) {
+        ctx.save(); ctx.translate(0, state.inventory.openY);
+        ctx.fillStyle = '#261c13'; ctx.strokeStyle = '#3d2e20'; ctx.lineWidth = 4; ctx.fillRect(200,0,624,60); ctx.strokeRect(200,0,624,60);
+        ctx.restore();
+    }
     ctx.fillStyle = state.ui.bulb.active ? '#f2c544' : '#3d301f'; ctx.beginPath(); ctx.arc(state.ui.bulb.x, state.ui.bulb.y, state.ui.bulb.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
 }
 
@@ -1079,23 +1109,10 @@ function drawTopOverlayAndInventory() {
 // ⚙️ 核心逻辑状态分发计算器
 // ==========================================
 function updateEngine() {
-    initAudioContext(); startSignatureMelody(); updateBuzzLoop(state.mode==='pole' && !state.poleScene.solved);
-    if(state.mouse.y < 65) state.inventory.targetY = 0; else state.inventory.targetY = -62;
-    if (state.mode === 'menu') {
-        state.flies.forEach(fly => {
-            if (fly.state==='idle') {
-                fly.x = fly.homeX+(Math.random()-0.5)*0.5; fly.y=fly.homeY+(Math.random()-0.5)*0.5;
-                if(Math.hypot(state.mouse.x-fly.x, state.mouse.y-fly.y)<18){ fly.state='flying'; fly.energy=130+Math.random()*60; let a=Math.random()*Math.PI*2; fly.vx=Math.cos(a)*8; fly.vy=Math.sin(a)*8; }
-            } else {
-                fly.energy--; fly.vx+=(Math.random()-0.5)*1.6; fly.vy+=(Math.random()-0.5)*1.6;
-                let spd = Math.hypot(fly.vx,fly.vy); if(spd>7) { fly.vx=(fly.vx/spd)*7; fly.vy=(fly.vy/spd)*7; }
-                fly.x+=fly.vx; fly.y+=fly.vy; if(Math.random()<0.5) playProceduralSound('buzz',spd/7);
-                if(fly.x<20||fly.x>1004) fly.vx=-fly.vx; if(fly.y<20||fly.y>556) fly.vy=-fly.vy;
-                if(fly.energy<=0 && Math.hypot(fly.vx,fly.vy)<0.2){ fly.state='idle'; fly.homeX=fly.x; fly.homeY=fly.y; }
-            }
-        });
-        return;
-    }
+    const inventory = state.inventory;
+    inventory.targetY = state.mouse.y >= 0 && state.mouse.y < 65 ? 0 : -62;
+    inventory.openY += (inventory.targetY - inventory.openY) * 0.16;
+    if (Math.abs(inventory.targetY - inventory.openY) < 0.1) inventory.openY = inventory.targetY;
     if (state.ui.book.subState === 'gaming') {
         let s = state.spiderGame; if (s.over) return; let p = s.player; s.spawnT++;
         if (s.level===1 && s.spawnT%50===0 && s.kills<s.required) { let a=Math.random()*Math.PI*2; s.spiders.push({x:p.x+Math.cos(a)*250, y:p.y+Math.sin(a)*250, vx:-Math.cos(a)*1.2, vy:-Math.sin(a)*1.2, r:9, hp:1, ib:false}); }
@@ -1110,8 +1127,13 @@ function updateEngine() {
     }
 
     let p = state.josef; let dx = p.targetX - p.x;
-    if (Math.abs(dx) > 1) { p.x += Math.sign(dx)*p.speed; p.stepCount++; if(p.stepCount%22===0) playProceduralSound('step'); p.antennaAv += -Math.sign(dx)*0.01; }
-    else { if(p.stepCount!==0) { p.stepCount=0; p.headVy=3.5; p.antennaAv=0.2; playProceduralSound('hydraulic', 0.5); } }
+    if (Math.abs(dx) > 1) { p.x += Math.sign(dx)*Math.min(p.speed, Math.abs(dx)); p.stepCount++; if(p.stepCount%22===0) playProceduralSound('step'); p.antennaAv += -Math.sign(dx)*0.01; }
+    else {
+        p.x = p.targetX;
+        if(p.stepCount!==0) { p.stepCount=0; p.headVy=3.5; p.antennaAv=0.2; playProceduralSound('hydraulic', 0.5); }
+    }
+    const targetHeight = p.mode === 'tall' ? 135 : p.mode === 'short' ? 46 : p.baseHeight;
+    p.height += (targetHeight - p.height) * 0.15;
     p.headOffsetY += p.headVy; p.headVy += -p.headOffsetY*0.25; p.headVy *= 0.82;
     p.antennaAngle += p.antennaAv; p.antennaAv += -p.antennaAngle*0.15; p.antennaAv *= 0.88;
     p.idleTimer++; if(p.idleTimer>240 && p.idleState==='none') { let r=Math.random(); p.idleState=r<0.33?'scratching':(r<0.66?'blinking':'looking_foot'); p.idleProgress=0; p.idleTimer=0; }
@@ -1120,8 +1142,28 @@ function updateEngine() {
     else if(p.idleState==='looking_foot'){ p.idleProgress+=0.03; if(p.idleProgress>=1) p.idleState='none'; }
 
     if (state.mode === 'junkyard') {
-        let d = state.junkyard.drum; if(Math.abs(p.x-d.x)<38 && p.mode==='normal'){ d.vx=7.4; d.rot=0.22; playProceduralSound('thud',1.1); state.junkyard.magnet.visible=true; p.targetX=p.x-10; }
-        if(Math.abs(d.vx)>0.05){ d.x+=d.vx; d.rot+=d.vx*0.02; d.vx*=0.94; if(d.x>850){ d.x=850; d.vx=-d.vx*0.6; playProceduralSound('thud',0.6); } } else if(d.vx!==0){ d.vx=0; d.wobble=30; }
+        const d = state.junkyard.drum;
+        if (p.isAssembled && Math.abs(p.x - d.x) < 38 && p.mode === 'normal' && !d.vx) {
+            d.vx = 7.4;
+            playProceduralSound('thud', 1.1);
+            state.junkyard.magnet.visible = true;
+            p.targetX = p.x - 10;
+        }
+        if (Math.abs(d.vx) > 0.05) {
+            d.x += d.vx;
+            d.rot = Math.min(0.45, d.vx * 0.06);
+            d.vx *= 0.94;
+            if (d.x > 850) {
+                d.x = 850;
+                d.vx *= -0.6;
+                playProceduralSound('thud', 0.6);
+            }
+        } else if (d.vx) {
+            d.vx = 0;
+            d.rot = 0;
+            d.wobble = 30;
+        }
+        if (d.wobble > 0) d.wobble--;
     }
     if (state.mode === 'pole' && state.poleScene.cat.shocked && !state.poleScene.cat.dead) { state.poleScene.cat.fallY+=5; if(state.poleScene.cat.fallY>=450) state.poleScene.cat.dead=true; }
     if (state.mode === 'shoot') {
@@ -1135,12 +1177,21 @@ function updateEngine() {
             fish.castProgress+=0.04; fish.hookX=p.x-(fish.castProgress*340); fish.hookY=445-Math.sin(fish.castProgress*Math.PI)*120;
             if(fish.castProgress>=1){
                 fish.state='fishing'; fish.caughtItem=true;
-                if(!fish.ripples) fish.ripples=[]; fish.ripples.push({x:fish.hookX, y:445, r:2});
+                fish.ripples.push({x:fish.hookX, y:445, r:2});
                 playProceduralSound('splash');
             }
         } else if(fish.state==='reeling') {
             fish.hookX+=(p.x-fish.hookX)*0.15; fish.hookY+=(445-fish.hookY)*0.15;
             if(Math.hypot(p.x-fish.hookX,445-fish.hookY)<18) { fish.state='idle'; playProceduralSound('pop'); }
+        }
+        if (fish.state === 'idle') fish.targetAngle = -Math.PI / 4;
+        else if (fish.state === 'casting') fish.targetAngle = -Math.PI / 1.1 + fish.castProgress * Math.PI * 0.8;
+        else fish.targetAngle = -Math.PI / 12;
+        fish.rodAngle += (fish.targetAngle - fish.rodAngle) * 0.15;
+        for (let index = fish.ripples.length - 1; index >= 0; index--) {
+            const ripple = fish.ripples[index];
+            ripple.r += 0.6;
+            if (ripple.r > 30) fish.ripples.splice(index, 1);
         }
     }
     if (state.mode === 'fan_quiz' && state.fanQuiz.wrongTimer > 0) {
@@ -1149,9 +1200,8 @@ function updateEngine() {
 }
 
 function mainRenderLoop() {
-    ctx.clearRect(0,0,canvas.width,canvas.height); drawBaseWorld();
-    if(state.mode==='menu') drawMenuModule();
-    else if(state.mode==='junkyard') drawJunkyardModule();
+    drawBaseWorld();
+    if(state.mode==='junkyard') drawJunkyardModule();
     else if(state.mode==='pole') drawPoleModule();
     else if(state.mode==='bird') drawBirdModule();
     else if(state.mode==='fishing') drawFishingModule();
@@ -1167,38 +1217,61 @@ function mainRenderLoop() {
     drawJosef(); drawTopOverlayAndInventory();
     if(state.ui.book.subState === 'gaming') drawSpiderGameWindow();
 
-    ctx.save(); ctx.translate(state.mouse.x, state.mouse.y); ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,15); ctx.lineTo(5,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    if (state.mouse.x >= 0 && state.mouse.y >= 0) {
+        ctx.save(); ctx.translate(state.mouse.x, state.mouse.y); ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,15); ctx.lineTo(5,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
 }
 
-function globalLoop() {
-    updateEngine();
-    mainRenderLoop();
+function canRunGame() {
+    return embeddedGameActive && !document.hidden && state.mode !== 'menu';
+}
+
+function globalLoop(now) {
+    frameTime += lastFrameTime === null ? frameDuration : Math.min(now - lastFrameTime, 100);
+    lastFrameTime = now;
+    if (frameTime >= frameDuration - 0.2) {
+        do {
+            updateEngine();
+            frameTime -= frameDuration;
+        } while (frameTime >= frameDuration);
+        mainRenderLoop();
+    }
     frameId = requestAnimationFrame(globalLoop);
 }
 
-window.setEmbeddedGameActive = function(active) {
-    if (embeddedGameActive === active) return;
-    embeddedGameActive = active;
-    if (active) {
-        frameId = requestAnimationFrame(globalLoop);
-        if (resumeAudio) audioCtx.resume().catch(() => {});
-        if (resumeMelody) startSignatureMelody();
+function syncGameActivity() {
+    document.body.classList.toggle('game-paused', !embeddedGameActive || document.hidden);
+    if (canRunGame()) {
+        if (frameId === null) {
+            buildGraphicsPatterns();
+            frameId = requestAnimationFrame(globalLoop);
+        }
     } else {
         cancelAnimationFrame(frameId);
         frameId = null;
-        resumeAudio = audioCtx?.state === 'running';
-        if (resumeAudio) audioCtx.suspend().catch(() => {});
-        resumeMelody = melodyInterval !== null;
-        clearInterval(melodyInterval);
-        melodyInterval = null;
+        lastFrameTime = null;
+        frameTime = 0;
     }
+    syncGameAudio();
+}
+
+document.addEventListener('visibilitychange', syncGameActivity);
+window.setEmbeddedGameActive = function(active) {
+    if (embeddedGameActive === active) return;
+    embeddedGameActive = active;
+    syncGameActivity();
 };
 
 // ==========================================
 // 🖱️ 点击动作事件拦截器
 // ==========================================
+function containsPoint({ x, y, w, h }, px, py, padding = 0) {
+    return px >= x - padding && px <= x + w + padding && py >= y - padding && py <= y + h + padding;
+}
+
 canvas.addEventListener('mousedown', (e) => {
+    if (!canRunGame()) return;
     initAudioContext();
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -1233,7 +1306,7 @@ canvas.addEventListener('mousedown', (e) => {
         let c = Math.floor((mx-362)/100)+Math.floor((my-138)/100)*3, b = state.poleScene.grid.indexOf(8);
         if([c-1,c+1,c-3,c+3].includes(b)){
             state.poleScene.grid[b]=state.poleScene.grid[c]; state.poleScene.grid[c]=8; playProceduralSound('thud');
-            if(state.poleScene.grid.slice(0,8).every((v,i)=>v===i)){ state.poleScene.solved=true; state.poleScene.panelOpen=false; state.poleScene.cat.shocked=true; playProceduralSound('shock'); }
+            if(state.poleScene.grid.slice(0,8).every((v,i)=>v===i)){ state.poleScene.solved=true; state.poleScene.panelOpen=false; state.poleScene.cat.shocked=true; updateBuzzLoop(false); playProceduralSound('shock'); }
         }
         return;
     }
@@ -1304,8 +1377,14 @@ canvas.addEventListener('mousedown', (e) => {
     if(state.mode==='junkyard') {
         let j = state.junkyard;
         if(!state.josef.isAssembled){
-            if(mx>130&&mx<230){ j.bathtub.searched=true; playProceduralSound('thud'); }
-            else if(j.bathtub.searched&&mx>160&&mx<190){ j.torso.collected=true; state.josef.isAssembled=true; playProceduralSound('pop'); }
+            if (j.bathtub.searched && containsPoint(j.torso, mx, my, 8)) {
+                j.torso.collected = true;
+                state.josef.isAssembled = true;
+                playProceduralSound('pop');
+            } else if (!j.bathtub.searched && containsPoint(j.bathtub, mx, my)) {
+                j.bathtub.searched = true;
+                playProceduralSound('thud');
+            }
             return;
         }
         if(mx>50&&mx<80&&my>240&&my<300){
@@ -1316,10 +1395,10 @@ canvas.addEventListener('mousedown', (e) => {
         if(j.pole.bent && mx>50&&mx<120&&my>220&&my<320 && state.josef.mode==='tall') {
             state.josef.isSwinging = true; playProceduralSound('laser'); return;
         }
-        if(!j.wire.collected && Math.hypot(mx-(j.wire.x+15), my-(j.wire.y+15))<25){
+        if(!j.wire.collected && containsPoint(j.wire, mx, my, 9)){
             j.wire.collected=true; state.inventory.items.push('细导线'); playProceduralSound('pop'); return;
         }
-        if(j.magnet.visible && !j.magnet.collected && mx>=j.magnet.x && mx<=j.magnet.x+j.magnet.w){
+        if(j.magnet.visible && !j.magnet.collected && containsPoint(j.magnet, mx, my, 9)){
             j.magnet.collected=true; state.inventory.items.push('磁铁'); playProceduralSound('pop'); return;
         }
     }
@@ -1346,7 +1425,13 @@ canvas.addEventListener('mousemove', (e) => {
     state.mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
 });
 
+canvas.addEventListener('mouseleave', () => {
+    state.mouse.x = -1;
+    state.mouse.y = -1;
+});
+
 window.addEventListener('keydown', (e) => {
+    if (!canRunGame()) return;
     if (e.key === 'Escape' && state.ui.book.subState === 'gaming') {
         state.ui.book.subState = 'closed';
         const curBtn = document.getElementById(`btn-${state.mode}`);
@@ -1371,6 +1456,23 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
+function showCurrentScreen() {
+    const playing = state.mode !== 'menu';
+    homeScreen.classList.toggle('active', !playing);
+    gameScreen.classList.toggle('active', playing);
+    homeScreen.inert = playing;
+    gameScreen.inert = !playing;
+    const inYard = state.mode === 'junkyard';
+    gameScreen.classList.toggle('yard', inYard);
+    if (inYard) loadYardArt();
+    else ship.classList.remove('fly-in');
+    syncGameActivity();
+}
+
+ship.addEventListener('animationend', (event) => {
+    if (event.animationName === 'shipApproach') ship.classList.remove('fly-in');
+});
+
 function changeEngineMode(m) {
     state.ui.book.subState = 'closed';
     state.mode = m;
@@ -1378,57 +1480,20 @@ function changeEngineMode(m) {
     const curBtn = document.getElementById(`btn-${m}`);
     if (curBtn) curBtn.classList.add('active');
 
-    const homeScreen = document.getElementById('home-screen');
-    const gameScreen = document.getElementById('game-screen');
-
-    if (m === 'menu') {
-        if (gameScreen) gameScreen.classList.remove('active');
-        if (homeScreen) homeScreen.classList.add('active');
-    } else {
-        if (homeScreen) homeScreen.classList.remove('active');
-        if (gameScreen) gameScreen.classList.add('active');
+    showCurrentScreen();
+    if (m !== 'menu') {
         try { localStorage.setItem('m9_saved_chapter', m); } catch(e) {}
+        initAudioContext();
+        playProceduralSound('page');
     }
-
-    initAudioContext();
-    playProceduralSound('page');
 }
 
 function startNewGame() {
-    initAudioContext();
-    startSignatureMelody();
-    playProceduralSound('page');
-
-    const homeScreen = document.getElementById('home-screen');
-    const gameScreen = document.getElementById('game-screen');
-    const ship = document.getElementById('garbage-ship');
-
-    if (homeScreen) homeScreen.classList.remove('active');
-    if (gameScreen) gameScreen.classList.add('active');
-
-    // 触发垃圾运输飞船自远景灯塔呼啸而来的开场动画
-    if (ship) {
-        ship.classList.remove('hovering');
-        ship.classList.remove('fly-in');
-        void ship.offsetWidth;
-        ship.classList.add('fly-in');
-        setTimeout(() => {
-            ship.classList.remove('fly-in');
-            ship.classList.add('hovering');
-        }, 6800);
-    }
-
-    state.mode = 'junkyard';
-    document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
-    const junkyardBtn = document.getElementById('btn-junkyard');
-    if (junkyardBtn) junkyardBtn.classList.add('active');
-    try { localStorage.setItem('m9_saved_chapter', 'junkyard'); } catch(e) {}
+    changeEngineMode('junkyard');
+    ship.classList.add('fly-in');
 }
 
 function resumeGame() {
-    initAudioContext();
-    startSignatureMelody();
-    playProceduralSound('page');
     let saved = 'junkyard';
     try {
         saved = localStorage.getItem('m9_saved_chapter') || 'junkyard';
@@ -1441,33 +1506,21 @@ function restartToHome() {
     changeEngineMode('menu');
 }
 
-const homeScreen = document.getElementById('home-screen');
-const gameScreen = document.getElementById('game-screen');
 const btnStart = document.getElementById('btn-start');
-const btnResume = document.getElementById('btn-resume');
 const btnRestart = document.getElementById('btn-restart');
 const stageStatus = document.getElementById('stage-status');
+let stageStatusTimeout;
 
-// 初始化/重置游戏状态的函数（对标原版仪式感黑屏与状态通知）
 function initGame(reasonText) {
-    if (!gameScreen) return;
-    gameScreen.style.opacity = '0';
-    setTimeout(() => {
-        if (stageStatus) {
-            stageStatus.textContent = reasonText;
-            stageStatus.style.opacity = '1';
-            setTimeout(() => {
-                if (stageStatus) stageStatus.style.opacity = '0.35';
-            }, 3500);
-        }
-        gameScreen.style.opacity = '1';
-    }, 300);
+    clearTimeout(stageStatusTimeout);
+    stageStatus.textContent = reasonText;
+    stageStatusTimeout = setTimeout(() => { stageStatus.textContent = ''; }, 3500);
 }
 
 // 重置当前关卡状态与主角位置
 function resetCurrentLevel() {
     if (state.mode === 'junkyard') {
-        state.inventory = [];
+        Object.assign(state.inventory, { openY: -62, targetY: -62, items: [], selected: null });
         state.josef.x = 200;
         state.josef.y = 445;
         state.josef.targetX = 200;
@@ -1477,12 +1530,7 @@ function resetCurrentLevel() {
         state.josef.isAssembled = false;
         state.josef.isSwinging = false;
         state.josef.isDone = false;
-        state.junkyard.bathtub = { x: 130, y: 400, w: 100, h: 50, searched: false };
-        state.junkyard.torso = { x: 160, y: 425, w: 30, h: 25, collected: false };
-        state.junkyard.wire = { x: 550, y: 440, w: 35, h: 30, collected: false };
-        state.junkyard.magnet = { x: 800, y: 440, w: 25, h: 25, collected: false, visible: false };
-        state.junkyard.pole = { x: 60, y: 250, w: 20, h: 200, bent: false };
-        state.junkyard.drum = { x: 720, y: 445, w: 36, h: 50, vx: 0, rot: 0, wobble: 0 };
+        state.junkyard = createJunkyard();
     }
     playProceduralSound('page');
 }
@@ -1490,9 +1538,6 @@ function resetCurrentLevel() {
 // 绑定首页【开始游戏】按钮（单个开始按钮，点击直接进入）
 if (btnStart) {
     btnStart.addEventListener('click', () => {
-        if (homeScreen) homeScreen.classList.remove('active');
-        if (gameScreen) gameScreen.classList.add('active');
-        initGame('游戏已开始 — 废土初始场景（已就绪）');
         startNewGame();
     });
 }
@@ -1505,37 +1550,15 @@ if (btnRestart) {
     });
 }
 
-// 支持 URL autostart=1，直接进入游戏场景
-const urlParams = new URLSearchParams(window.location.search);
-if (urlParams.get('autostart') === '1') {
-    if (homeScreen) homeScreen.classList.remove('active');
-    if (gameScreen) gameScreen.classList.add('active');
-    initGame('游戏已开始 — 废土初始场景（已就绪）');
-    startNewGame();
-}
-
 function switchScene(m) { changeEngineMode(m); }
 
 function triggerLoreMovie(type) {
-    state.ui.book.subState = 'closed';
-    state.mode = type === 'girlfriend' ? 'movie_gf' : 'movie_doc';
     state.movie.chap = 0;
-    const homeScreen = document.getElementById('home-screen');
-    const gameScreen = document.getElementById('game-screen');
-    if (homeScreen) homeScreen.classList.remove('active');
-    if (gameScreen) gameScreen.classList.add('active');
-    document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
-    const curBtn = document.getElementById(type === 'girlfriend' ? 'btn-movie_gf' : 'btn-movie_doc');
-    if (curBtn) curBtn.classList.add('active');
-    initAudioContext();
-    playProceduralSound('page');
+    changeEngineMode(type === 'girlfriend' ? 'movie_gf' : 'movie_doc');
 }
 
 function triggerSpiderGame() {
-    const homeScreen = document.getElementById('home-screen');
-    const gameScreen = document.getElementById('game-screen');
-    if (homeScreen) homeScreen.classList.remove('active');
-    if (gameScreen) gameScreen.classList.add('active');
+    if (state.mode === 'menu') changeEngineMode('junkyard');
     state.ui.book.subState = 'gaming';
     state.spiderGame.level = 1;
     state.spiderGame.spiders = [];
@@ -1563,8 +1586,8 @@ window.initGame = initGame;
 window.resetCurrentLevel = resetCurrentLevel;
 
 canvas.style.cursor = 'none';
-buildGraphicsPatterns();
-globalLoop();
+if (new URLSearchParams(window.location.search).get('autostart') === '1') startNewGame();
+else syncGameActivity();
 </script>
 </body>
 </html>

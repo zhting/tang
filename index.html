@@ -2177,7 +2177,7 @@
         <h1 id="homeTitle">积木小院</h1>
         <div class="home-buttons">
             <button class="btn-home" id="startBtn" onclick="startGame(gameState.mode)">▶ 开始游戏</button>
-            <button class="btn-home" id="m9OneToOneBtn" onclick="openMachinariumModal(true)" style="display: none; background: linear-gradient(135deg, #e65100 0%, #ff9800 100%); color: white; border: 2px solid #ffe082; box-shadow: 0 4px 12px rgba(255,153,0,0.4); font-weight: bold;">⚡ 机械迷城 1:1 独立版</button>
+            <button class="btn-home" id="m9OneToOneBtn" onclick="openMachinariumModal(true)" style="display: none; background: linear-gradient(135deg, #e65100 0%, #ff9800 100%); color: white; border: 2px solid #ffe082; box-shadow: 0 4px 12px rgba(255,153,0,0.4); font-weight: bold;">⚡ 机械迷城 · 雾港</button>
             <button class="btn-home" id="m10OneToOneBtn" onclick="openEscapeLabModal(true)" style="display: none; background: linear-gradient(135deg, #0277bd 0%, #01579b 100%); color: white; border: 2px solid #80d8ff; box-shadow: 0 4px 12px rgba(2,119,189,0.5); font-weight: bold;">🐉 逃离实验室 1:1 独立版</button>
             <button class="btn-home" onclick="openLeaderboard()">🏆 排行榜</button>
             <button class="btn-home" onclick="openModeModal()">⚙️ 选择模式 (<span id="modeDisplayBtn">一</span>)</button>
@@ -2455,19 +2455,19 @@
         </div>
     </div>
 
-    <!-- 🤖 机械迷城 1:1 像素交互舞台弹窗 -->
+    <!-- 机械迷城独立舞台 -->
     <div id="machinariumModal" class="modal-overlay hidden" style="z-index: 1500; background: rgba(0, 0, 0, 0.88); padding: 10px;">
         <div class="modal-content" style="max-width: 1060px; width: 98%; height: 92vh; max-height: 880px; padding: 12px; display: flex; flex-direction: column; background: #1a1512; border: 3px solid #ff9900; box-shadow: 0 0 35px rgba(255,153,0,0.5);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
                 <h3 style="color: #ff9900; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px;">
-                    <span>🤖</span> 机械迷城 1:1 终极完全体大集合版 (10大经典模块)
+                    <span>🤖</span> 机械迷城 · 雾港
                 </h3>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <a href="machinarium.html" target="_blank" style="padding: 4px 10px; font-size: 12px; color: #ffe082; background: #3d2817; border: 1px solid #c48c4d; text-decoration: none; border-radius: 3px; font-weight: bold;">↗️ 全屏独立窗口</a>
                     <button class="btn-secondary" onclick="closeMachinariumModal()" style="margin: 0; padding: 4px 14px; font-size: 13px; color: #fff; background: #3d2f26; border: 1px solid #5c4a3c; cursor: pointer;">关闭 ✖</button>
                 </div>
             </div>
-            <iframe id="machinariumIframe" src="about:blank" style="flex: 1; width: 100%; border: none; border-radius: 4px; background: #1a1512;"></iframe>
+            <iframe id="machinariumIframe" src="about:blank" title="机械迷城 · 雾港" style="flex: 1; width: 100%; border: none; border-radius: 4px; background: #1a1512;"></iframe>
         </div>
     </div>
 
@@ -4792,7 +4792,7 @@
                 { id: 7, name: '模式七：第七音 (简单模式)', icon: '🟢', color: 'linear-gradient(135deg, #1b5e20 0%, #43a047 100%)', text: 'white', diff: 'easy' },
                 { id: 7.5, name: '模式七：第七音 (普通模式)', icon: '🟠', color: 'linear-gradient(135deg, #e65100 0%, #ffa000 100%)', text: 'white', diff: 'normal' },
                 { id: 8, name: '模式八：坚果保龄球 (种植版)', icon: '🌰', color: 'linear-gradient(135deg, #5D4037 0%, #388E3C 100%)', text: 'white' },
-                { id: 9, name: '模式九：机械迷城 (1:1 大集合版)', icon: '🤖', color: 'linear-gradient(135deg, #4b382a 0%, #8d6e63 100%)', text: '#ffe082' },
+                { id: 9, name: '模式九：机械迷城', icon: '🤖', color: 'linear-gradient(135deg, #4b382a 0%, #8d6e63 100%)', text: '#ffe082' },
                 { id: 10, name: '模式十：逃离实验室', icon: '🐉', color: 'linear-gradient(135deg, #0b1f3a 0%, #1976d2 50%, #0d47a1 100%)', text: '#80d8ff', isNew: true }
             ];
 
@@ -5017,7 +5017,7 @@
                     </p>
                     <div style="margin-top: 14px; text-align: center;">
                         <a href="machinarium.html" onclick="openMachinariumModal(); closeInstructionsModal(); return false;" class="mc-btn" style="display: inline-block; background: #ff9900; color: #1a1512; font-weight: bold; text-decoration: none; padding: 8px 18px; border-radius: 4px; box-shadow: 0 4px 12px rgba(255,153,0,0.45); font-size: 13px;">
-                            🤖 开启【机械迷城 1:1 终极完全体大集合版 (10大经典模块)】
+                            🤖 进入机械迷城 · 雾港
                         </a>
                     </div>
                 `;
@@ -13033,7 +13033,7 @@
             });
         }
 
-        // 🟢 模式九与机械迷城 1:1 独立版快捷访问入口：支持 #m9、#machinarium、?mode=9、?m9=1
+        // 模式九快捷访问入口：支持 #m9、#machinarium、?mode=9、?m9=1
         const isPathM9 = window.location.hash === '#m9' || 
                          window.location.hash === '#machinarium' || 
                          new URLSearchParams(window.location.search).get('mode') === '9' ||
