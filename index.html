@@ -244,9 +244,9 @@
             left: 0 !important;
             width: 100vw !important;
             height: 100vh !important;
-            background: rgba(0, 0, 0, 0.65) !important;
-            backdrop-filter: blur(8px) !important;
-            display: flex !important;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: none;
+            transition: none;
             justify-content: center !important;
             align-items: center !important;
             z-index: 9999 !important;
@@ -269,6 +269,7 @@
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
             overflow: hidden;
             margin: auto;
+            animation: none;
         }
 
         #modeModal h2 {
@@ -303,7 +304,6 @@
             scrollbar-width: thin;
             scrollbar-color: rgba(0, 0, 0, 0.3) transparent;
             touch-action: pan-y !important;
-            will-change: transform;
         }
 
         @media (max-width: 460px) {
@@ -4776,11 +4776,15 @@
             }, { passive: true });
         }
 
-        function openModeModal() {
-            const container = document.getElementById('modeButtonsContainer');
-            container.innerHTML = '';
-            
-            const currentUnlocked = getUnlockedMode();
+        const modeModal = document.getElementById('modeModal');
+        const modeButtonsContainer = document.getElementById('modeButtonsContainer');
+        let renderedModeMenuState;
+
+        function updateModeButtons() {
+            const currentUnlocked = Number(getUnlockedMode());
+            const normalUnlocked = isMode7NormalUnlocked();
+            const menuState = [currentUnlocked, normalUnlocked, gameState.mode, gameState.mode7Difficulty].join(':');
+            if (renderedModeMenuState === menuState) return;
 
             const modes = [
                 { id: 1, name: '模式一：捉迷藏', icon: '🔍', color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', text: 'white' },
@@ -4796,21 +4800,15 @@
                 { id: 10, name: '模式十：逃离实验室', icon: '🐉', color: 'linear-gradient(135deg, #0b1f3a 0%, #1976d2 50%, #0d47a1 100%)', text: '#80d8ff', isNew: true }
             ];
 
+            const buttons = document.createDocumentFragment();
             modes.forEach(m => {
                 const btn = document.createElement('button');
                 btn.className = 'btn-primary';
                 btn.style.background = m.color;
                 btn.style.color = m.text;
                 
-                // 使用最严谨的数值比较
-                const currentUnlocked = getUnlockedMode();
                 const reqId = Math.floor(m.id);
-                let isUnlocked = (Number(currentUnlocked) >= reqId);
-                
-                // 特殊校验：普通模式(id: 7.5) 必须在简单模式通关后解锁，创造者模式不受限制
-                if (m.id === 7.5 && !isMode7NormalUnlocked()) {
-                    isUnlocked = false;
-                }
+                const isUnlocked = currentUnlocked >= reqId && (m.id !== 7.5 || normalUnlocked);
 
                 const isCurrentMode = (gameState.mode === reqId) && (m.id !== 7 || !m.diff || m.diff === gameState.mode7Difficulty);
 
@@ -4840,14 +4838,27 @@
                         return false;
                     };
                 }
-                container.appendChild(btn);
+                buttons.appendChild(btn);
             });
-
-            initModeModalBounce();
-            document.getElementById('modeModal').classList.remove('hidden');
+            modeButtonsContainer.replaceChildren(buttons);
+            renderedModeMenuState = menuState;
         }
 
-        function closeModeModal() { document.getElementById('modeModal').classList.add('hidden'); }
+        function openModeModal() {
+            updateModeButtons();
+            initModeModalBounce();
+            modeModal.classList.remove('hidden');
+        }
+
+        function closeModeModal() {
+            if (modeModal.classList.contains('hidden')) return;
+            modeModal.classList.add('hidden');
+            if (gameState.mode === 3 && !gameState.isPlaying) {
+                gameState.lastTime = performance.now();
+                scheduleNextFrame();
+            }
+            if (gameState.mode === 3 || gameState.mode === 7) window.resumeVillagerLoop?.();
+        }
 
         function selectMode(mode, diff = null) {
             const modeId = Math.floor(mode);
@@ -5638,7 +5649,7 @@
             let villagerRafId = null;
             function renderLoop() {
                 const wrapper = document.getElementById('homeVillagerNpc');
-                if (!wrapper || wrapper.offsetParent === null || wrapper.style.display === 'none' || gameState.isPlaying) {
+                if (!modeModal.classList.contains('hidden') || !wrapper || wrapper.offsetParent === null || wrapper.style.display === 'none' || gameState.isPlaying) {
                     villagerRafId = null;
                     return; // 未展示或游戏中时暂停渲染循环，彻底节约CPU与GPU性能
                 }
@@ -5699,6 +5710,7 @@
             }
             window.resumeVillagerLoop = function() {
                 if (villagerRafId === null) {
+                    lastLoopTime = performance.now();
                     villagerRafId = requestAnimationFrame(renderLoop);
                 }
             };
@@ -12805,7 +12817,7 @@
                 if (gameState.mode === 3) return gameState.mcWorld;
                 return gameState.mode !== 6;
             }
-            return gameState.mode === 3 && !homeScreen.classList.contains('hidden');
+            return gameState.mode === 3 && !homeScreen.classList.contains('hidden') && modeModal.classList.contains('hidden');
         }
 
         function scheduleNextFrame() {
