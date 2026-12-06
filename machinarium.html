@@ -303,9 +303,80 @@
 
         .game-top-bar {
             position: absolute;
-            top: 22px;
-            right: 28px;
+            top: 16px;
+            inset-inline: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
             z-index: 30;
+            pointer-events: none;
+        }
+
+        .game-actions {
+            display: flex;
+            gap: 10px;
+            margin-inline-start: auto;
+            pointer-events: auto;
+        }
+
+        .inventory-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 40px;
+            padding: 4px 10px;
+            border: 1px solid #b78d53;
+            border-radius: 6px;
+            background: #251c14;
+            color: #f7dcaa;
+            font-size: 0.875rem;
+            pointer-events: auto;
+        }
+
+        .inventory-title {
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .inventory-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            list-style: none;
+        }
+
+        .inventory-empty {
+            color: #c8b49a;
+        }
+
+        .inventory-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 6px;
+            border-radius: 4px;
+            background: #443121;
+            white-space: nowrap;
+        }
+
+        /* 道具图标使用场景图集的四分之一尺寸。 */
+        .inventory-item::before {
+            content: '';
+            background: url('assets/mode9/canal-props.webp?v=2') no-repeat;
+            background-size: 84px auto;
+        }
+
+        .inventory-item[data-item="wire"]::before {
+            width: 22.5px;
+            height: 13px;
+            background-position: 0 -37.5px;
+        }
+
+        .inventory-item[data-item="magnet"]::before {
+            width: 14.5px;
+            height: 16px;
+            background-position: -23px -37.5px;
         }
 
         .btn-restart {
@@ -424,6 +495,18 @@
             }
         }
 
+        @media (max-width: 560px) {
+            .game-top-bar {
+                top: 8px;
+                inset-inline: 8px;
+                flex-wrap: wrap;
+            }
+
+            .inventory-bar { width: 100%; }
+            .game-actions .btn-restart { padding: 5px 12px; font-size: 0.875rem; }
+            .game-layout { padding-top: 104px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .flyer-layer, .garbage-ship { display: none; }
             .screen { transition: none; }
@@ -487,10 +570,18 @@
   <div id="game-screen" class="screen" inert>
     <div class="vignette-overlay"></div>
 
-    <!-- 右上角返回菜单 / 重新开始按钮 -->
+    <!-- 顶部物品栏与关卡操作 -->
     <div class="game-top-bar">
-      <button id="btn-restart" class="btn-restart">重新开始</button>
-      <button class="btn-restart" onclick="restartToHome()" style="margin-left: 10px;">首页菜单</button>
+      <section class="inventory-bar" aria-labelledby="inventory-title">
+        <span class="inventory-title" id="inventory-title">物品栏</span>
+        <ul class="inventory-items" id="inventory-items" aria-live="polite" aria-atomic="true">
+          <li class="inventory-empty">暂无物品</li>
+        </ul>
+      </section>
+      <div class="game-actions">
+        <button id="btn-restart" class="btn-restart">重新开始</button>
+        <button class="btn-restart" onclick="restartToHome()">首页菜单</button>
+      </div>
     </div>
 
     <!-- 垃圾运输飞行器（精细手绘SVG + 曲线飞行 + 烟雾尾迹） -->
@@ -560,6 +651,8 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const homeScreen = document.getElementById('home-screen');
 const gameScreen = document.getElementById('game-screen');
 const ship = document.getElementById('garbage-ship');
+const inventoryItems = document.getElementById('inventory-items');
+const inventoryNames = { wire: '细导线', magnet: '磁铁' };
 const frameDuration = 1000 / 60;
 
 // ==========================================
@@ -844,7 +937,7 @@ function drawHandDrawnShape(pts, close=false) {
 // ==========================================
 const state = {
     mode: 'menu',
-    inventory: { openY: -62, targetY: -62, items: [], selected: null },
+    inventory: { items: [] },
     ui: { bulb: { x: 920, y: 15, r: 18, active: false, timer: 0 }, book: { x: 965, y: 12, w: 34, h: 28, subState: 'closed' } },
     josef: {
         x: 200, y: 445, targetX: 200, height: 80, baseHeight: 80, mode: 'normal', speed: 2.3, stepCount: 0,
@@ -1319,13 +1412,25 @@ function drawSpiderGameWindow() {
     ctx.restore();
 }
 
-function drawTopOverlayAndInventory() {
-    if (state.inventory.openY > -62) {
-        ctx.save(); ctx.translate(0, state.inventory.openY);
-        ctx.fillStyle = '#261c13'; ctx.strokeStyle = '#3d2e20'; ctx.lineWidth = 4; ctx.fillRect(200,0,624,60); ctx.strokeRect(200,0,624,60);
-        ctx.restore();
-    }
+function drawTopOverlay() {
     ctx.fillStyle = state.ui.bulb.active ? '#f2c544' : '#3d301f'; ctx.beginPath(); ctx.arc(state.ui.bulb.x, state.ui.bulb.y, state.ui.bulb.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+function updateInventory() {
+    const items = state.inventory.items.map(id => {
+        const item = document.createElement('li');
+        item.className = 'inventory-item';
+        item.dataset.item = id;
+        item.textContent = inventoryNames[id];
+        return item;
+    });
+    if (!items.length) {
+        const empty = document.createElement('li');
+        empty.className = 'inventory-empty';
+        empty.textContent = '暂无物品';
+        items.push(empty);
+    }
+    inventoryItems.replaceChildren(...items);
 }
 
 // ==========================================
@@ -1397,10 +1502,6 @@ function updateJosef(p) {
 }
 
 function updateEngine() {
-    const inventory = state.inventory;
-    inventory.targetY = state.mouse.y >= 0 && state.mouse.y < 65 ? 0 : -62;
-    inventory.openY += (inventory.targetY - inventory.openY) * 0.16;
-    if (Math.abs(inventory.targetY - inventory.openY) < 0.1) inventory.openY = inventory.targetY;
     if (state.ui.book.subState === 'gaming') {
         updateSpiderGame();
         return;
@@ -1489,7 +1590,7 @@ function mainRenderLoop() {
         else if(state.mode==='movie_gf') drawMovieModule('girlfriend');
         else if(state.mode==='movie_doc') drawMovieModule('meet_doctor');
         if (state.mode !== 'pole' && state.mode !== 'band') drawJosef();
-        drawTopOverlayAndInventory();
+        drawTopOverlay();
     }
 
     if (state.mouse.x >= 0 && state.mouse.y >= 0) {
@@ -1508,8 +1609,7 @@ function requestGameFrame() {
 
 function needsContinuousFrames() {
     if (state.ui.book.subState === 'gaming') return !state.spiderGame.over && !state.spiderGame.won;
-    return state.inventory.openY !== state.inventory.targetY ||
-        walkingChapters.has(state.mode) || state.mode === 'shoot' ||
+    return walkingChapters.has(state.mode) || state.mode === 'shoot' ||
         (state.mode === 'fan_quiz' && (!state.fanQuiz.solved || state.fanQuiz.wrongTimer > 0));
 }
 
@@ -1756,11 +1856,14 @@ canvas.addEventListener('mousedown', (e) => {
         if(j.pole.bent && mx>50&&mx<120&&my>220&&my<320 && state.josef.mode==='tall') {
             state.josef.isSwinging = true; playProceduralSound('laser'); return;
         }
-        if(!j.wire.collected && containsPoint(j.wire, mx, my, 9)){
-            j.wire.collected=true; state.inventory.items.push('细导线'); playProceduralSound('pop'); return;
-        }
-        if(j.magnet.visible && !j.magnet.collected && containsPoint(j.magnet, mx, my, 9)){
-            j.magnet.collected=true; state.inventory.items.push('磁铁'); playProceduralSound('pop'); return;
+        for (const id of ['wire', 'magnet']) {
+            const prop = j[id];
+            if (prop.collected || prop.visible === false || !containsPoint(prop, mx, my, 9)) continue;
+            prop.collected = true;
+            state.inventory.items.push(id);
+            updateInventory();
+            playProceduralSound('pop');
+            return;
         }
     }
 
@@ -1887,7 +1990,8 @@ function initGame(reasonText) {
 // 重置当前关卡状态与主角位置
 function resetCurrentLevel() {
     if (state.mode === 'junkyard') {
-        Object.assign(state.inventory, { openY: -62, targetY: -62, items: [], selected: null });
+        state.inventory.items.length = 0;
+        updateInventory();
         state.josef.x = 200;
         state.josef.y = 445;
         state.josef.targetX = 200;
