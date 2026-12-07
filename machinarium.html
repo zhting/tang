@@ -55,6 +55,11 @@
             z-index: 10;
         }
 
+        #home-screen:not(.active) {
+            visibility: hidden;
+            transition: none;
+        }
+
         @media (max-width: 800px) and (max-resolution: 1.5dppx), (max-width: 540px) {
             #home-screen {
                 background: linear-gradient(100deg, #101b1ce8, #101b1c90 45%, transparent),
@@ -186,20 +191,18 @@
 
         /* ================= 2. 第一关：废土灯塔与垃圾山开场画面 ================= */
         #game-screen {
-            background: radial-gradient(ellipse at 50% 40%, #393327, #141810 85%);
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            background: #121817;
             z-index: 5;
-        }
-
-        #game-screen.active.yard {
-            background: linear-gradient(#111b20cc, #10191ad9),
-                        url('assets/mode9/canal-yard.webp') no-repeat center / cover #172327;
+            transition: none;
         }
 
         .garbage-ship {
             position: absolute;
             left: 11%;
             top: 41%;
-            width: 195px;
+            width: 19%;
             z-index: 6;
             pointer-events: none;
             transform-origin: center center;
@@ -222,28 +225,24 @@
                 top: 41.5%;
                 transform: scale(0.11) rotate(4deg);
                 opacity: 0;
-                filter: blur(1.2px) brightness(1.15);
             }
             12% {
                 left: 13.5%;
                 top: 39.5%;
                 transform: scale(0.18) rotate(11deg);
                 opacity: 0.72;
-                filter: blur(0.8px) brightness(1.1);
             }
             45% {
                 left: 31%;
                 top: 26%;
                 transform: scale(0.52) rotate(13deg);
                 opacity: 0.95;
-                filter: blur(0.2px) brightness(1.03);
             }
             78% {
                 left: 50%;
                 top: 17.5%;
                 transform: scale(0.92) rotate(-7deg);
                 opacity: 1;
-                filter: blur(0px) brightness(1);
             }
             90% {
                 left: 54.8%;
@@ -256,7 +255,6 @@
                 top: 19%;
                 transform: scale(1) rotate(0deg);
                 opacity: 1;
-                filter: drop-shadow(0 18px 14px rgba(20, 14, 9, 0.35));
             }
         }
 
@@ -302,36 +300,37 @@
         }
 
         .game-top-bar {
-            position: absolute;
-            top: 16px;
-            inset-inline: 28px;
+            position: relative;
+            z-index: 2;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
-            z-index: 30;
-            pointer-events: none;
+            gap: 5px 8px;
+            padding: 4px clamp(6px, 1.4vw, 18px);
+            border-bottom: 1px solid #3b3730;
+            background: #191e1c;
+            color: #eedfc7;
         }
 
         .game-actions {
             display: flex;
-            gap: 10px;
+            align-items: center;
+            gap: 4px;
             margin-inline-start: auto;
-            pointer-events: auto;
         }
 
         .inventory-bar {
             display: flex;
             align-items: center;
-            gap: 10px;
-            min-height: 40px;
-            padding: 4px 10px;
-            border: 1px solid #b78d53;
-            border-radius: 6px;
-            background: #251c14;
-            color: #f7dcaa;
-            font-size: 0.875rem;
-            pointer-events: auto;
+            gap: 5px 8px;
+            min-height: 32px;
+            padding: 3px 7px;
+            border: 1px solid #735d40;
+            border-radius: 5px;
+            background: #28231b;
+            color: #f4d8ae;
+            font-size: 0.8125rem;
         }
 
         .inventory-title {
@@ -353,8 +352,8 @@
         .inventory-item {
             display: flex;
             align-items: center;
-            gap: 5px;
-            padding: 4px 6px;
+            gap: 4px;
+            padding: 2px 4px;
             border-radius: 4px;
             background: #443121;
             white-space: nowrap;
@@ -379,78 +378,108 @@
             background-position: -23px -37.5px;
         }
 
-        .btn-restart {
-            background: rgba(34, 26, 19, 0.82);
-            border: 2px solid #7c654b;
-            border-radius: 6px;
-            color: #dfd0b8;
-            font-family: inherit;
-            font-size: clamp(1rem, 3.7vw, 1.25rem);
-            font-weight: 700;
-            letter-spacing: 2px;
-            padding: 6px 20px;
+        .game-action, .ui-btn {
+            display: flex;
+            align-items: center;
+            min-height: 32px;
+            padding: 3px 8px;
+            border: 1px solid #554f43;
+            border-radius: 5px;
+            background: #272a24;
+            color: #eedfc7;
+            font: 600 0.8125rem/1.2 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+            text-decoration: none;
+            white-space: nowrap;
             cursor: pointer;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-            transition: all 0.2s ease;
         }
 
-        .btn-restart:hover {
-            background: #4d3b29;
-            border-color: #dec69b;
-            color: #fff8eb;
-            transform: scale(1.04);
+        .game-action:is(:hover, :focus-visible), .ui-btn:is(:hover, :focus-visible, .active),
+        .chapter-picker[open] > summary {
+            background: #3b3023;
+            border-color: #c99a64;
+            color: #ffe4ba;
         }
 
-        .btn-restart:active {
-            transform: scale(0.97);
+        .chapter-picker > summary {
+            list-style: none;
+            gap: 5px;
+        }
+
+        .chapter-picker > summary::-webkit-details-marker { display: none; }
+
+        .chapter-picker > summary::after {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-inline-end: 1px solid currentColor;
+            border-block-end: 1px solid currentColor;
+            transform: translateY(-2px) rotate(45deg);
+        }
+
+        .chapter-picker[open] > summary::after {
+            transform: translateY(1px) rotate(225deg);
+        }
+
+        #global-ui {
+            position: absolute;
+            inset-block-start: calc(100% + 4px);
+            inset-inline-end: clamp(6px, 1.4vw, 18px);
+            width: min(18.5rem, calc(100% - 12px));
+            max-height: min(62vh, 25rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+            padding: 6px;
+            border: 1px solid #735d40;
+            border-radius: 7px;
+            background: #1c211e;
+        }
+
+        #global-ui .ui-btn {
+            text-align: start;
+            white-space: normal;
         }
 
         /* 状态提示（还原原版仪式感黑屏与状态通知） */
         .stage-status {
             position: absolute;
-            bottom: 26px;
+            bottom: clamp(8px, 3vh, 20px);
             left: 50%;
             transform: translateX(-50%);
             color: rgba(235, 218, 188, 0.88);
-            font-size: 1.55rem;
+            font-size: 0.875rem;
             font-weight: 700;
-            letter-spacing: 2px;
             pointer-events: none;
-            transition: opacity 0.4s ease;
-            z-index: 40;
+            z-index: 1;
             background: rgba(22, 16, 10, 0.78);
             border: 1px solid #5a432e;
             border-radius: 6px;
-            padding: 5px 22px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
-            white-space: nowrap;
+            width: max-content;
+            max-width: calc(100% - 16px);
+            padding: 5px 10px;
+            text-align: center;
         }
 
         .stage-status:empty {
             display: none;
         }
 
-        /* 游戏运行舞台容器 */
         .game-layout {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            justify-content: safe center;
-            align-items: center;
-            z-index: 20;
-            overflow-y: auto;
-            padding: 76px 8px 26px;
+            display: grid;
+            place-items: center;
+            min-width: 0;
+            min-height: 0;
+            container-type: size;
+            overflow: hidden;
         }
 
         #game-container {
             position: relative;
-            box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
-            border: 5px solid #261a11;
-            background: rgba(15, 10, 6, 0.85);
-            width: min(100%, 1034px);
+            overflow: hidden;
+            width: min(100cqw, calc(100cqh * 16 / 9));
+            aspect-ratio: 16 / 9;
         }
 
         canvas {
@@ -459,52 +488,14 @@
             height: auto;
         }
 
-        #global-ui {
-            margin-top: 8px;
-            display: flex;
-            gap: 5px;
-            justify-content: center;
-            max-width: 1024px;
-            flex-wrap: wrap;
-            padding: 0 8px;
-            z-index: 25;
+        @media (max-width: 560px) and (orientation: portrait) {
+            .game-layout { align-items: start; }
         }
 
-        .ui-btn {
-            background: #261a11;
-            border: 2px solid #3d2b1c;
-            color: #9c856b;
-            padding: 5px 9px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 11px;
-            border-radius: 2px;
-            transition: all 0.2s;
-            text-decoration: none;
-        }
-
-        .ui-btn:hover, .ui-btn.active {
-            background: #3d2b1c;
-            color: #fae0c2;
-            border-color: #c48c4d;
-        }
-
-        @media (max-height: 740px) and (min-width: 650px) {
-            #game-container {
-                width: min(100%, calc((100vh - 200px) * 1.7778));
+        @media (pointer: coarse) {
+            .game-action, .ui-btn {
+                min-height: 40px;
             }
-        }
-
-        @media (max-width: 560px) {
-            .game-top-bar {
-                top: 8px;
-                inset-inline: 8px;
-                flex-wrap: wrap;
-            }
-
-            .inventory-bar { width: 100%; }
-            .game-actions .btn-restart { padding: 5px 12px; font-size: 0.875rem; }
-            .game-layout { padding-top: 104px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -568,8 +559,6 @@
   </div>
   <!-- ==================== 2. 第一关：废土灯塔与垃圾山开场画面 ==================== -->
   <div id="game-screen" class="screen" inert>
-    <div class="vignette-overlay"></div>
-
     <!-- 顶部物品栏与关卡操作 -->
     <div class="game-top-bar">
       <section class="inventory-bar" aria-labelledby="inventory-title">
@@ -579,70 +568,67 @@
         </ul>
       </section>
       <div class="game-actions">
-        <button id="btn-restart" class="btn-restart">重新开始</button>
-        <button class="btn-restart" onclick="restartToHome()">首页菜单</button>
+        <details class="chapter-picker" id="chapter-picker">
+          <summary class="game-action">选关</summary>
+          <nav id="global-ui" aria-label="关卡与剧情">
+            <button class="ui-btn active" id="btn-junkyard" aria-current="true" onclick="changeEngineMode('junkyard')">1. 垃圾场</button>
+            <button class="ui-btn" id="btn-pole" onclick="changeEngineMode('pole')">2. 电线杆</button>
+            <button class="ui-btn" id="btn-bird" onclick="changeEngineMode('bird')">3. 鸟与方块</button>
+            <button class="ui-btn" id="btn-fishing" onclick="changeEngineMode('fishing')">4. 水池抛竿</button>
+            <button class="ui-btn" id="btn-fan_quiz" onclick="changeEngineMode('fan_quiz')">5. 温室风扇</button>
+            <button class="ui-btn" id="btn-band" onclick="changeEngineMode('band')">6. 流浪歌手</button>
+            <button class="ui-btn" id="btn-gomoku" onclick="changeEngineMode('gomoku')">7. 酒馆五子棋</button>
+            <button class="ui-btn" id="btn-bubble" onclick="changeEngineMode('bubble')">8. 思维气泡</button>
+            <button class="ui-btn" id="btn-plug" onclick="changeEngineMode('plug')">9. 病毒插销</button>
+            <button class="ui-btn" id="btn-shoot" onclick="changeEngineMode('shoot')">10. 街机打枪</button>
+            <button class="ui-btn" id="btn-spider" onclick="triggerSpiderGame()">11. 蜘蛛射击</button>
+            <button class="ui-btn" id="btn-movie_gf" onclick="triggerLoreMovie('girlfriend')">女友回忆</button>
+            <button class="ui-btn" id="btn-movie_doc" onclick="triggerLoreMovie('meet_doctor')">老博士交代</button>
+            <a href="index.html" class="ui-btn">返回积木小院</a>
+          </nav>
+        </details>
+        <button id="btn-restart" class="game-action">重新开始</button>
+        <button id="btn-menu" class="game-action" onclick="restartToHome()">首页菜单</button>
       </div>
     </div>
 
-    <!-- 垃圾运输飞行器（精细手绘SVG + 曲线飞行 + 烟雾尾迹） -->
-    <div class="garbage-ship" id="garbage-ship">
-      <svg viewBox="0 0 200 130" width="100%" height="100%">
-        <!-- 排气管冒出的黑烟（3颗扩散粒子） -->
-        <circle class="exhaust-puff puff-1" cx="45" cy="40" r="7"/>
-        <circle class="exhaust-puff puff-2" cx="45" cy="40" r="6"/>
-        <circle class="exhaust-puff puff-3" cx="45" cy="40" r="5"/>
-
-        <!-- 顶部主螺旋桨支架与高速双旋翼 -->
-        <rect x="103" y="16" width="5" height="12" fill="#1f1812"/>
-        <ellipse class="ship-main-rotor" cx="105" cy="18" rx="64" ry="4" fill="#140e09"/>
-        <ellipse class="ship-main-rotor" cx="105" cy="18" rx="58" ry="3.5" fill="#2e2216"/>
-
-        <!-- 尾部螺旋桨与支架 -->
-        <rect x="22" y="60" width="4" height="12" fill="#1f1812"/>
-        <ellipse class="ship-tail-rotor" cx="24" cy="66" rx="3.5" ry="24" fill="#140e09"/>
-
-        <!-- 飞船庞大铁锈机身与机械铆钉装甲 -->
-        <path d="M40,54 Q80,34 135,36 Q178,38 184,70 Q188,102 140,105 Q85,108 42,94 Q26,88 28,72 Q30,56 40,54 Z" 
-              fill="#523e2b" stroke="#1d150e" stroke-width="3"/>
-        <path d="M65,70 Q105,74 150,68" stroke="#2a1e14" stroke-width="2.5" fill="none"/>
-        <path d="M70,86 Q110,88 145,82" stroke="#2a1e14" stroke-width="2.5" fill="none"/>
-        <line x1="88" y1="54" x2="88" y2="104" stroke="#241910" stroke-width="2"/>
-        <line x1="126" y1="50" x2="126" y2="102" stroke="#241910" stroke-width="2"/>
-
-        <!-- 驾驶舱玻璃圆窗与微弱暖光 -->
-        <circle cx="152" cy="56" r="10" fill="#f5d68b" stroke="#2a1d12" stroke-width="2.5"/>
-        <circle cx="152" cy="56" r="7" fill="#ffeaa5" opacity="0.8"/>
-        <!-- 排气管 -->
-        <rect x="42" y="44" width="16" height="8" rx="3" fill="#241a12" transform="rotate(-25 42 44)"/>
-      </svg>
-    </div>
-
-    <!-- 游戏玩法画布容器与操作栏 -->
     <div class="game-layout" id="game-layout">
       <div id="game-container">
-          <canvas id="gameCanvas" width="1024" height="576"></canvas>
-      </div>
-      <div id="global-ui">
-          <button class="ui-btn" id="btn-menu" onclick="restartToHome()">🏠 首页菜单</button>
-          <button class="ui-btn active" id="btn-junkyard" onclick="changeEngineMode('junkyard')">🔧 1. 垃圾场</button>
-          <button class="ui-btn" id="btn-pole" onclick="changeEngineMode('pole')">⚡ 2. 电线杆</button>
-          <button class="ui-btn" id="btn-bird" onclick="changeEngineMode('bird')">🦅 3. 鸟与方块</button>
-          <button class="ui-btn" id="btn-fishing" onclick="changeEngineMode('fishing')">🎣 4. 水池抛竿</button>
-          <button class="ui-btn" id="btn-fan_quiz" onclick="changeEngineMode('fan_quiz')">💨 5. 温室风扇</button>
-          <button class="ui-btn" id="btn-band" onclick="changeEngineMode('band')">🎷 6. 流浪歌手</button>
-          <button class="ui-btn" id="btn-gomoku" onclick="changeEngineMode('gomoku')">🏁 7. 酒馆五子棋</button>
-          <button class="ui-btn" id="btn-bubble" onclick="changeEngineMode('bubble')">💭 8. 思维气泡</button>
-          <button class="ui-btn" id="btn-plug" onclick="changeEngineMode('plug')">🧠 9. 病毒插销</button>
-          <button class="ui-btn" id="btn-shoot" onclick="changeEngineMode('shoot')">🎮 10. 街机打枪</button>
-          <button class="ui-btn" id="btn-spider" onclick="triggerSpiderGame()">🕷️ 11. 蜘蛛射击</button>
-          <button class="ui-btn" id="btn-movie_gf" onclick="triggerLoreMovie('girlfriend')">🎬 女友回忆</button>
-          <button class="ui-btn" id="btn-movie_doc" onclick="triggerLoreMovie('meet_doctor')">🎬 老博士交代</button>
-          <a href="index.html" class="ui-btn" style="background:#3d2416; color:#ffcc80;">⬅️ 返回积木小院</a>
+        <canvas id="gameCanvas" width="1024" height="576"></canvas>
+        <div class="garbage-ship" id="garbage-ship" aria-hidden="true">
+          <svg viewBox="0 0 200 130" width="100%" height="100%">
+            <!-- 排气管冒出的黑烟（3颗扩散粒子） -->
+            <circle class="exhaust-puff puff-1" cx="45" cy="40" r="7"/>
+            <circle class="exhaust-puff puff-2" cx="45" cy="40" r="6"/>
+            <circle class="exhaust-puff puff-3" cx="45" cy="40" r="5"/>
+
+            <!-- 顶部主螺旋桨支架与高速双旋翼 -->
+            <rect x="103" y="16" width="5" height="12" fill="#1f1812"/>
+            <ellipse class="ship-main-rotor" cx="105" cy="18" rx="64" ry="4" fill="#140e09"/>
+            <ellipse class="ship-main-rotor" cx="105" cy="18" rx="58" ry="3.5" fill="#2e2216"/>
+
+            <!-- 尾部螺旋桨与支架 -->
+            <rect x="22" y="60" width="4" height="12" fill="#1f1812"/>
+            <ellipse class="ship-tail-rotor" cx="24" cy="66" rx="3.5" ry="24" fill="#140e09"/>
+
+            <!-- 飞船庞大铁锈机身与机械铆钉装甲 -->
+            <path d="M40,54 Q80,34 135,36 Q178,38 184,70 Q188,102 140,105 Q85,108 42,94 Q26,88 28,72 Q30,56 40,54 Z"
+                  fill="#523e2b" stroke="#1d150e" stroke-width="3"/>
+            <path d="M65,70 Q105,74 150,68" stroke="#2a1e14" stroke-width="2.5" fill="none"/>
+            <path d="M70,86 Q110,88 145,82" stroke="#2a1e14" stroke-width="2.5" fill="none"/>
+            <line x1="88" y1="54" x2="88" y2="104" stroke="#241910" stroke-width="2"/>
+            <line x1="126" y1="50" x2="126" y2="102" stroke="#241910" stroke-width="2"/>
+
+            <!-- 驾驶舱玻璃圆窗与微弱暖光 -->
+            <circle cx="152" cy="56" r="10" fill="#f5d68b" stroke="#2a1d12" stroke-width="2.5"/>
+            <circle cx="152" cy="56" r="7" fill="#ffeaa5" opacity="0.8"/>
+            <!-- 排气管 -->
+            <rect x="42" y="44" width="16" height="8" rx="3" fill="#241a12" transform="rotate(-25 42 44)"/>
+          </svg>
+        </div>
+        <div id="stage-status" class="stage-status" role="status"></div>
       </div>
     </div>
-
-    <!-- 场景状态提示（用于直观反馈“开始游戏”和“重新开始”重置效果） -->
-    <div id="stage-status" class="stage-status"></div>
   </div>
 
 <script>
@@ -652,6 +638,8 @@ const homeScreen = document.getElementById('home-screen');
 const gameScreen = document.getElementById('game-screen');
 const ship = document.getElementById('garbage-ship');
 const inventoryItems = document.getElementById('inventory-items');
+const chapterPicker = document.getElementById('chapter-picker');
+const chapterSummary = chapterPicker.querySelector('summary');
 const inventoryNames = { wire: '细导线', magnet: '磁铁' };
 const frameDuration = 1000 / 60;
 
@@ -790,6 +778,7 @@ function syncGameAudio() {
 // ==========================================
 const tex = { paper: null, floor: null, rust: null };
 const yardArt = { background: null, props: null };
+let yardArtRequested = false;
 const yardSprites = {
     bathtub: [0, 0, 256, 148],
     wire: [0, 150, 90, 52],
@@ -862,11 +851,17 @@ function drawChapterSprite(atlas, name, x, y, w, h, target = ctx) {
 }
 
 function loadYardArt() {
-    if (yardArt.background) return;
-    yardArt.background = new Image();
-    yardArt.props = new Image();
-    yardArt.background.src = 'assets/mode9/canal-yard.webp';
-    yardArt.props.src = 'assets/mode9/canal-props.webp?v=2';
+    if (yardArtRequested) return;
+    yardArtRequested = true;
+    const files = { background: 'canal-yard.webp', props: 'canal-props.webp?v=2' };
+    for (const [name, file] of Object.entries(files)) {
+        const image = new Image();
+        image.src = `assets/mode9/${file}`;
+        image.decode().then(() => {
+            yardArt[name] = image;
+            if (getArtChapter() === 'junkyard') requestGameFrame();
+        }, () => {});
+    }
 }
 
 function drawYardSprite(name, { x, y, w, h }) {
@@ -968,8 +963,7 @@ const state = {
     },
     shoot: { px: 420, py: 420, mx: 362, my: 100, mw: 300, mh: 350, key: false, flies: [] },
     spiderGame: { level: 1, player: { x: 512, y: 288, r: 12 }, bullets: [], spiders: [], spawnT: 0, required: 10, kills: 0, over: false, won: false },
-    movie: { mode: 'none', timer: 0, chap: 0 },
-    mouse: { x: -1, y: -1, hover: null }
+    movie: { mode: 'none', timer: 0, chap: 0 }
 };
 
 // ==========================================
@@ -1002,6 +996,7 @@ function drawJosef() {
 }
 
 function drawJosefHead() {
+    const swaying = state.mode !== 'junkyard' || state.josef.stepCount > 0;
     ctx.fillStyle = '#99846d'; ctx.strokeStyle = '#1a110a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(0,0,15,Math.PI,0); ctx.lineTo(12,14); ctx.lineTo(-12,14); ctx.closePath(); ctx.fill(); ctx.stroke();
     if(state.josef.idleState==='blinking' && Math.sin(state.josef.idleProgress * Math.PI) > 0.4) {
@@ -1009,10 +1004,10 @@ function drawJosefHead() {
         drawHandDrawnShape([{x:-10,y:2},{x:-2,y:2}]); drawHandDrawnShape([{x:2,y:2},{x:10,y:2}]);
     } else {
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-5,2,4,0,Math.PI*2); ctx.arc(5,2,4,0,Math.PI*2); ctx.fill();
-        let eyeX = Math.sin(Date.now()*0.002) * 1.5; ctx.fillStyle = '#000'; ctx.beginPath();
+        let eyeX = swaying ? Math.sin(Date.now()*0.002) * 1.5 : 0; ctx.fillStyle = '#000'; ctx.beginPath();
         ctx.arc(-5+eyeX,2,1.5,0,Math.PI*2); ctx.arc(5+eyeX,2,1.5,0,Math.PI*2); ctx.fill();
     }
-    ctx.save(); ctx.rotate(state.josef.antennaAngle + (state.mode!=='menu'?Math.sin(Date.now()*0.016)*0.25:0));
+    ctx.save(); ctx.rotate(state.josef.antennaAngle + (swaying ? Math.sin(Date.now()*0.016)*0.25 : 0));
     ctx.strokeStyle = '#1a110a'; ctx.lineWidth = 2; drawHandDrawnShape([{x:0,y:-15},{x:0,y:-26}]);
     ctx.fillStyle = '#b8341d'; ctx.beginPath(); ctx.arc(0,-26,3,0,Math.PI*2); ctx.fill(); ctx.restore();
     if(state.josef.idleState==='scratching') {
@@ -1484,6 +1479,17 @@ function updateSpiderGame() {
     }
 }
 
+function getJosefTargetHeight(p) {
+    return p.mode === 'tall' ? 135 : p.mode === 'short' ? 46 : p.baseHeight;
+}
+
+function startJosefIdle(p) {
+    const roll = Math.random();
+    p.idleState = roll < 0.33 ? 'scratching' : roll < 0.66 ? 'blinking' : 'looking_foot';
+    p.idleProgress = 0;
+    p.idleTimer = 0;
+}
+
 function updateJosef(p) {
     const dx = p.targetX - p.x;
     if (Math.abs(dx) > 1) { p.x += Math.sign(dx)*Math.min(p.speed, Math.abs(dx)); p.stepCount++; if(p.stepCount%22===0) playProceduralSound('step'); p.antennaAv += -Math.sign(dx)*0.01; }
@@ -1491,11 +1497,10 @@ function updateJosef(p) {
         p.x = p.targetX;
         if(p.stepCount!==0) { p.stepCount=0; p.headVy=3.5; p.antennaAv=0.2; playProceduralSound('hydraulic', 0.5); }
     }
-    const targetHeight = p.mode === 'tall' ? 135 : p.mode === 'short' ? 46 : p.baseHeight;
-    p.height += (targetHeight - p.height) * 0.15;
+    p.height += (getJosefTargetHeight(p) - p.height) * 0.15;
     p.headOffsetY += p.headVy; p.headVy += -p.headOffsetY*0.25; p.headVy *= 0.82;
     p.antennaAngle += p.antennaAv; p.antennaAv += -p.antennaAngle*0.15; p.antennaAv *= 0.88;
-    p.idleTimer++; if(p.idleTimer>240 && p.idleState==='none') { let r=Math.random(); p.idleState=r<0.33?'scratching':(r<0.66?'blinking':'looking_foot'); p.idleProgress=0; p.idleTimer=0; }
+    if (state.mode !== 'junkyard' && ++p.idleTimer > 240 && p.idleState === 'none') startJosefIdle(p);
     if(p.idleState==='scratching'){ p.idleProgress+=0.04; if(p.idleProgress>=1) p.idleState='none'; }
     else if(p.idleState==='blinking'){ p.idleProgress+=0.08; if(p.idleProgress>=1) p.idleState='none'; }
     else if(p.idleState==='looking_foot'){ p.idleProgress+=0.03; if(p.idleProgress>=1) p.idleState='none'; }
@@ -1592,23 +1597,33 @@ function mainRenderLoop() {
         if (state.mode !== 'pole' && state.mode !== 'band') drawJosef();
         drawTopOverlay();
     }
-
-    if (state.mouse.x >= 0 && state.mouse.y >= 0) {
-        ctx.save(); ctx.translate(state.mouse.x, state.mouse.y); ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,15); ctx.lineTo(5,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
 }
+
+let yardIdleTimeout = null;
 
 function canRunGame() {
     return embeddedGameActive && !document.hidden && state.mode !== 'menu';
 }
 
 function requestGameFrame() {
-    if (frameId === null && canRunGame()) frameId = requestAnimationFrame(globalLoop);
+    if (frameId !== null || !canRunGame()) return;
+    if (yardIdleTimeout !== null) {
+        clearTimeout(yardIdleTimeout);
+        yardIdleTimeout = null;
+    }
+    frameId = requestAnimationFrame(globalLoop);
 }
 
 function needsContinuousFrames() {
     if (state.ui.book.subState === 'gaming') return !state.spiderGame.over && !state.spiderGame.won;
+    if (state.mode === 'junkyard') {
+        const p = state.josef;
+        const d = state.junkyard.drum;
+        return d.vx !== 0 || d.wobble > 0 || p.x !== p.targetX || p.stepCount !== 0 || p.idleState !== 'none' ||
+            Math.abs(getJosefTargetHeight(p) - p.height) > 0.1 ||
+            Math.abs(p.headOffsetY) + Math.abs(p.headVy) > 0.1 ||
+            Math.abs(p.antennaAngle) + Math.abs(p.antennaAv) > 0.01;
+    }
     return walkingChapters.has(state.mode) || state.mode === 'shoot' ||
         (state.mode === 'fan_quiz' && (!state.fanQuiz.solved || state.fanQuiz.wrongTimer > 0));
 }
@@ -1631,6 +1646,14 @@ function globalLoop(now) {
     } else {
         lastFrameTime = null;
         frameTime = 0;
+        if (getArtChapter() === 'junkyard') {
+            yardIdleTimeout = setTimeout(() => {
+                yardIdleTimeout = null;
+                if (!canRunGame() || getArtChapter() !== 'junkyard') return;
+                startJosefIdle(state.josef);
+                requestGameFrame();
+            }, 4000);
+        }
     }
 }
 
@@ -1640,6 +1663,8 @@ function syncGameActivity() {
         buildGraphicsPatterns();
         requestGameFrame();
     } else {
+        clearTimeout(yardIdleTimeout);
+        yardIdleTimeout = null;
         cancelAnimationFrame(frameId);
         frameId = null;
         lastFrameTime = null;
@@ -1723,9 +1748,8 @@ canvas.addEventListener('mousedown', (e) => {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    state.mouse.x = (e.clientX - rect.left) * scaleX;
-    state.mouse.y = (e.clientY - rect.top) * scaleY;
-    let mx = state.mouse.x, my = state.mouse.y;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
 
     if(state.ui.book.subState === 'gaming') {
         if(mx>600 && mx<712 && my>88 && my<125) {
@@ -1883,21 +1907,17 @@ canvas.addEventListener('mousedown', (e) => {
     if(my>410 && mx<930 && state.mode!=='menu') state.josef.targetX = mx;
 });
 
-canvas.addEventListener('mousemove', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    state.mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
-    state.mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
-    requestGameFrame();
-});
-
-canvas.addEventListener('mouseleave', () => {
-    state.mouse.x = -1;
-    state.mouse.y = -1;
-    requestGameFrame();
+document.addEventListener('pointerdown', (event) => {
+    if (chapterPicker.open && !chapterPicker.contains(event.target)) chapterPicker.open = false;
 });
 
 window.addEventListener('keydown', (e) => {
     if (!canRunGame()) return;
+    if (e.key === 'Escape' && chapterPicker.open) {
+        chapterPicker.open = false;
+        chapterSummary.focus();
+        return;
+    }
     if (state.ui.book.subState === 'gaming') {
         if (e.key === 'Escape') { closeSpiderGame(); return; }
         if (state.spiderGame.over || state.spiderGame.won) return;
@@ -1926,9 +1946,7 @@ function showCurrentScreen() {
     gameScreen.classList.toggle('active', playing);
     homeScreen.inert = playing;
     gameScreen.inert = !playing;
-    const inYard = state.mode === 'junkyard';
-    gameScreen.classList.toggle('yard', inYard);
-    if (inYard) loadYardArt();
+    if (state.mode === 'junkyard') loadYardArt();
     else {
         ship.classList.remove('fly-in');
         loadChapterArt(getArtChapter());
@@ -1940,15 +1958,26 @@ ship.addEventListener('animationend', (event) => {
     if (event.animationName === 'shipApproach') ship.classList.remove('fly-in');
 });
 
+function selectChapterButton(chapter) {
+    const previous = chapterPicker.querySelector('.ui-btn.active');
+    previous?.classList.remove('active');
+    previous?.removeAttribute('aria-current');
+    const selected = document.getElementById(`btn-${chapter}`);
+    if (chapter !== 'menu') {
+        selected?.classList.add('active');
+        selected?.setAttribute('aria-current', 'true');
+        if (chapterPicker.contains(document.activeElement)) chapterSummary.focus();
+    }
+    chapterPicker.open = false;
+}
+
 function changeEngineMode(m) {
     state.ui.book.subState = 'closed';
     state.mode = m;
     if (m === 'fishing' && state.josef.x < 500) {
         state.josef.x = state.josef.targetX = 570;
     }
-    document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
-    const curBtn = document.getElementById(`btn-${m}`);
-    if (curBtn) curBtn.classList.add('active');
+    selectChapterButton(m);
 
     showCurrentScreen();
     if (m !== 'menu') {
@@ -2004,6 +2033,7 @@ function resetCurrentLevel() {
         state.junkyard = createJunkyard();
     }
     playProceduralSound('page');
+    requestGameFrame();
 }
 
 // 绑定首页【开始游戏】按钮（单个开始按钮，点击直接进入）
@@ -2039,8 +2069,7 @@ function resetSpiderGame() {
 
 function closeSpiderGame() {
     state.ui.book.subState = 'closed';
-    document.getElementById(`btn-${state.mode}`)?.classList.add('active');
-    document.getElementById('btn-spider')?.classList.remove('active');
+    selectChapterButton(state.mode);
     loadChapterArt(getArtChapter());
     requestGameFrame();
 }
@@ -2051,9 +2080,7 @@ function triggerSpiderGame() {
     resetSpiderGame();
     loadChapterArt('spider');
     requestGameFrame();
-    document.querySelectorAll('.ui-btn').forEach(b => b.classList.remove('active'));
-    const curBtn = document.getElementById('btn-spider');
-    if (curBtn) curBtn.classList.add('active');
+    selectChapterButton('spider');
     initAudioContext();
     playProceduralSound('laser');
 }
@@ -2071,7 +2098,6 @@ window.triggerSpiderGame = triggerSpiderGame;
 window.initGame = initGame;
 window.resetCurrentLevel = resetCurrentLevel;
 
-canvas.style.cursor = 'none';
 if (new URLSearchParams(window.location.search).get('autostart') === '1') startNewGame();
 else syncGameActivity();
 </script>

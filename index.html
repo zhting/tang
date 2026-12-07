@@ -237,6 +237,77 @@
             animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
 
+        #machinariumModal {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            padding: clamp(4px, 0.7vw, 10px);
+            background: #0d1010;
+            pointer-events: auto;
+            z-index: 1500;
+        }
+
+        .machinarium-shell {
+            min-height: 0;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            overflow: hidden;
+            border: 1px solid #41382d;
+            border-radius: 9px;
+            background: #121817;
+            color: #eadbc2;
+        }
+
+        .machinarium-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 4px clamp(6px, 1.3vw, 18px);
+            border-bottom: 1px solid #3b3730;
+            background: #1b201e;
+        }
+
+        .machinarium-header h3 {
+            font-size: clamp(0.8125rem, 2vw, 1rem);
+            color: #f1dfc3;
+        }
+
+        .machinarium-window-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .machinarium-window-actions :is(a, button) {
+            display: inline-flex;
+            align-items: center;
+            min-height: 32px;
+            padding: 3px 9px;
+            border: 1px solid #554f43;
+            border-radius: 5px;
+            background: transparent;
+            color: inherit;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            line-height: 1.2;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .machinarium-window-actions :is(a, button):is(:hover, :focus-visible) {
+            background: #39352c;
+            border-color: #c99a64;
+        }
+
+        #machinariumIframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
         /* 模式选择弹窗滚动与双列卡片响应式布局 */
         #modeModal {
             position: fixed !important;
@@ -2456,19 +2527,17 @@
     </div>
 
     <!-- 机械迷城独立舞台 -->
-    <div id="machinariumModal" class="modal-overlay hidden" style="z-index: 1500; background: rgba(0, 0, 0, 0.88); padding: 10px;">
-        <div class="modal-content" style="max-width: 1060px; width: 98%; height: 92vh; max-height: 880px; padding: 12px; display: flex; flex-direction: column; background: #1a1512; border: 3px solid #ff9900; box-shadow: 0 0 35px rgba(255,153,0,0.5);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
-                <h3 style="color: #ff9900; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px;">
-                    <span>🤖</span> 机械迷城 · 雾港
-                </h3>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <a href="machinarium.html" target="_blank" style="padding: 4px 10px; font-size: 12px; color: #ffe082; background: #3d2817; border: 1px solid #c48c4d; text-decoration: none; border-radius: 3px; font-weight: bold;">↗️ 全屏独立窗口</a>
-                    <button class="btn-secondary" onclick="closeMachinariumModal()" style="margin: 0; padding: 4px 14px; font-size: 13px; color: #fff; background: #3d2f26; border: 1px solid #5c4a3c; cursor: pointer;">关闭 ✖</button>
+    <div id="machinariumModal" class="hidden">
+        <section class="machinarium-shell" aria-labelledby="machinarium-title">
+            <header class="machinarium-header">
+                <h3 id="machinarium-title">机械迷城 · 雾港</h3>
+                <div class="machinarium-window-actions">
+                    <a href="machinarium.html" target="_blank" rel="noopener">独立窗口 ↗</a>
+                    <button type="button" onclick="closeMachinariumModal()">关闭</button>
                 </div>
-            </div>
-            <iframe id="machinariumIframe" src="about:blank" title="机械迷城 · 雾港" style="flex: 1; width: 100%; border: none; border-radius: 4px; background: #1a1512;"></iframe>
-        </div>
+            </header>
+            <iframe id="machinariumIframe" src="about:blank" title="机械迷城 · 雾港"></iframe>
+        </section>
     </div>
 
     <!-- 🐉 逃离实验室 1:1 独立舞台弹窗 -->
